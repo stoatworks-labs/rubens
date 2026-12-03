@@ -1881,9 +1881,9 @@ int runState( const Perturb& )
 //===========================================================================
 // --names and --cues (no GL).
 //===========================================================================
-int runNames( const Perturb& )
+int runNames( const Perturb& perturb )
 {
-	std::printf( "\n=== names: every parameter unique (as Arena addresses them, too), within FFGL's 16 characters, the About block last\n" );
+	std::printf( "\n=== names: every parameter unique (as Arena addresses them, too), within FFGL's 16 characters, each group's controls together, the About block last\n" );
 	for( bool over : { false, true } )
 	{
 		RubensPlugin plugin( over );
@@ -1907,13 +1907,36 @@ int runNames( const Perturb& )
 			if( address[ key ]++ > 0 )
 				++clashes;
 		}
-		const unsigned int aboutFirst = plugin.GetNumParams() - stoatworks::about::kParamCount;
-		const bool aboutLast          = std::string( plugin.GetParamName( aboutFirst ) ) == "About";
+		// Arena starts a new section each time the group changes from one control to the next,
+		// so a group whose controls are not adjacent shows twice (v0.1.1 had a second "Audio"
+		// section, holding only the FFT buffer, after View: issue #1).
+		const unsigned int controls = plugin.GetNumParams() - stoatworks::about::kParamCount;
+		std::vector< std::string > groups;
+		for( unsigned int i = 0; i < plugin.GetNumParams(); ++i )
+			groups.push_back( plugin.GetParamGroup( i ) );
+		if( perturb.splitGroup )// v0.1.1's layout: the FFT buffer after View
+			std::rotate( groups.begin() + plugin.HostIndexOf( PT_AUDIO ), groups.begin() + plugin.HostIndexOf( PT_AUDIO ) + 1,
+			             groups.begin() + controls );
+		std::set< std::string > closed;
+		std::string split;
+		for( size_t i = 0; i < groups.size(); ++i )
+		{
+			if( i > 0 && groups[ i ] == groups[ i - 1 ] )
+				continue;
+			if( i > 0 )
+				closed.insert( groups[ i - 1 ] );
+			if( closed.count( groups[ i ] ) > 0 )
+			{
+				std::printf( "    group %s comes back at %s\n", groups[ i ].c_str(), plugin.GetParamName( static_cast< unsigned int >( i ) ) );
+				split += ( split.empty() ? "" : ", " ) + groups[ i ];
+			}
+		}
+		const bool aboutLast          = std::string( plugin.GetParamName( controls ) ) == "About";
 		const bool right              = over ? plugin.HostIndexOf( PT_BACKDROP ) < 0 && plugin.HostIndexOf( PT_MIX ) >= 0
 		                                     : plugin.HostIndexOf( PT_MIX ) < 0 && plugin.HostIndexOf( PT_BACKDROP ) >= 0;
-		Check( longNames == 0 && dupes == 0 && clashes == 0 && slashes == 0 && aboutLast && right,
-		       fmt( "%s: %u parameters, %d too long, %d duplicated, %d clashing addresses, %d with a '/'; the About block is last (%s); %s", over ? "SW Rubens Over" : "SW Rubens",
-		            plugin.GetNumParams(), longNames, dupes, clashes, slashes, aboutLast ? "yes" : "NO",
+		Check( longNames == 0 && dupes == 0 && clashes == 0 && slashes == 0 && split.empty() && aboutLast && right,
+		       fmt( "%s: %u parameters, %d too long, %d duplicated, %d clashing addresses, %d with a '/'; groups split: %s; the About block is last (%s); %s", over ? "SW Rubens Over" : "SW Rubens",
+		            plugin.GetNumParams(), longNames, dupes, clashes, slashes, split.empty() ? "none" : split.c_str(), aboutLast ? "yes" : "NO",
 		            over ? "Mix, no Backdrop" : "Backdrop, no Mix" ) );
 	}
 	return Verdict();
@@ -2011,6 +2034,7 @@ int runNegative( bool offlineOnly = false )
 	add( "device", runDevice, "menu values are positions, not keys", []( Perturb& p ) { p.menuByIndex = true; } );
 	add( "alpha", runAlpha, "the Over's alpha forced to 1", []( Perturb& p ) { p.hooks = kHookAlphaOne; } );
 	add( "refraction", runRefraction, "the deflection's sign flipped", []( Perturb& p ) { p.hooks = kHookFlipDeflection; } );
+	add( "names", runNames, "the FFT buffer moved back after View: the Audio group split in two", []( Perturb& p ) { p.splitGroup = true; } );
 	add( "cues", runCues, "ramp every control between keys", []( Perturb& p ) { p.cuesRamp = true; } );
 
 	if( offlineOnly )

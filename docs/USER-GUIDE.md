@@ -258,14 +258,14 @@ it: a kick and a bass line drive those two alike. **Before v0.1.1 the 40–160 H
 from Resolume** and the kicks drove 160–640 Hz alone. The flames dip as far either way (v0.1.0
 gave 101 px, as low as 61 px): what changed is which noise bands the kick plays into the tube.
 
-**Resolume's Audio setting.** Resolume adds its own **Audio** control to both plugins, as to
-anything that reads its sound analysis, with three choices. **Composition** (the default) hears
-every clip playing in the composition. **Local** hears only the clip Rubens is on: the Over on a
-clip with its own sound track hears that sound, and over a picture-only clip nothing; the source
-hears nothing. **External** hears Resolume's own audio input (Resolume's Preferences, under
-Audio), which in the Mac test heard nothing. A clip only has sound if its file has a sound track:
-Resolume's demo `.mov` clips are picture only, and their sound is in the matching `.wav` files,
-so play the `.wav` on a layer of its own.
+**Resolume's Audio setting.** The last control in the Audio group, **Audio**, is drawn by
+Resolume, as for anything that reads its sound analysis, with three choices. **Composition**
+(the default) hears every clip playing in the composition. **Local** hears only the clip Rubens
+is on: the Over on a clip with its own sound track hears that sound, and over a picture-only
+clip nothing; the source hears nothing. **External** hears Resolume's own audio input
+(Resolume's Preferences, under Audio), which in the Mac test heard nothing. A clip only has
+sound if its file has a sound track: Resolume's demo `.mov` clips are picture only, and their
+sound is in the matching `.wav` files, so play the `.wav` on a layer of its own.
 
 ### The status lamp
 
@@ -291,6 +291,7 @@ frame):
 | **Channel** | L+R, Left, Right | L+R | Which channel of the input drives the loudspeaker. |
 | **FFT Law** | Linear Mag, Linear Power, Log Mag, Log Power | Linear Mag | How Resolume's sound analysis is read, with no input chosen. Linear Mag is what Arena 7.29.0 sends (measured): keep it. The Log settings read Arena's bands wrongly; the other settings are for hosts nobody has measured. |
 | **Volume** | 80–150 dB | 145 dB | The sound level a full-scale sine would make in the pipe (dB re 20 µPa, RMS). A gain on whatever arrives. The slider is linear; its middle is 115 dB. |
+| **Audio** | Composition, Local, External | Composition | Which of Resolume's sound its analysis hears, with no input chosen (above). Resolume draws this one. Before v0.1.2 it sat in a second Audio section of its own, below View. |
 
 ---
 

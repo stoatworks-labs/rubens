@@ -43,6 +43,15 @@ bundles: Over 115.5 / 101.5 (min 60) / cleared 116, source 142 / 134.5 (min 115)
 the Over's median scatters run to run (60 here, 81.5 pre-tag). win-lab gate on the v0.1.1 zip's
 DLLs: 15 passed, 0 failed, 4 skipped (a first run's last step hung while the Mac slept; re-run).
 
+**v0.1.2, 2026-12-03: one Audio section in Arena** (issue #1). Arena starts a new section each
+time the group changes from one control to the next, and the FFT buffer (`PT_AUDIO`, "Audio",
+group Audio) was the last control, after View, so Arena showed a second Audio section holding
+only Resolume's source picker. `PT_AUDIO` now follows `PT_VOLUME` (host index 5, both plugins).
+Names and groups are unchanged and Arena keys saved values by name, so v0.1.1 compositions keep
+their settings. `rutest --names` fails if a group's controls aren't adjacent (it does on v0.1.1's
+order), with a negative control for it (16 in all). marbling and snowglobe had the same split
+and were fixed in their own 0.1.2.
+
 ## The idea
 
 **The music moves a piston; the propane in the pipe resonates; each hole's flow goes as the
@@ -314,7 +323,7 @@ One line per check.
 
 ## The negative controls and mutants
 
-`rutest --negative`, 15 wrong models, each must fail its check:
+`rutest --negative`, 16 wrong models, each must fail its check:
 
 | check | wrong model |
 | --- | --- |
@@ -332,6 +341,7 @@ One line per check.
 | `--device` | menu values are positions, not keys |
 | `--alpha` | the Over's alpha forced to 1 |
 | `--refraction` | the deflection's sign flipped |
+| `--names` | the FFT buffer moved back after View: the Audio group split in two (v0.1.1's layout) |
 | `--cues` | every control ramped between keys |
 
 `tools/mutate.sh`, 25 one-character mutants of the shipped code, each caught (a fresh arm64

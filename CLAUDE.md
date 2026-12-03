@@ -74,7 +74,7 @@ shaders, the Over's alpha, the fallback (`AudioInput::Pull`), the device menu
     (499 million ms), `--state` (the host's GL state given back).
   - **Audio**: `--device` (the menu, states, lamp and slide-in on a scripted backend).
   - **Plumbing, no GL**: `--names`, `--cues`.
-- The checks can fail: `./build/rutest --negative` (15 wrong models), `tools/mutate.sh`
+- The checks can fail: `./build/rutest --negative` (16 wrong models), `tools/mutate.sh`
   (25 mutants, arm64, 320x180, perl alarm at 300 s; its own build tree, never a shared one).
 - No dead controls: `python3 tools/sweep.py --build build` (`--bare` drops the contexts).
 - Render cost: `./build/rutest --bench` (720p, 1080p, 4K, 160 holes, the duct alone).

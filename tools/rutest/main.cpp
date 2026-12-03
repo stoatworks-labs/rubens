@@ -55,6 +55,7 @@
 #include <iterator>
 #include <map>
 #include <mutex>
+#include <set>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -1153,6 +1154,7 @@ struct Perturb
 	bool cuesRamp        = false;
 	bool hostCentreOnly  = false;///< earshot 8124191's rule for the host bins
 	bool ignoreHostRate  = false;///< the host's sample rate never reaches earshot
+	bool splitGroup      = false;///< --names sees v0.1.1's layout: the FFT buffer after View
 };
 
 using CheckFn = int ( * )( const Perturb& );

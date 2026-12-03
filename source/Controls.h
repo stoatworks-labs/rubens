@@ -29,6 +29,7 @@ enum ParamId : unsigned int
 	PT_CHANNEL,
 	PT_FFT_LAW,
 	PT_VOLUME,
+	PT_AUDIO,///< Resolume's FFT buffer: last in the Audio group, so Arena shows one Audio section
 
 	PT_LENGTH,
 	PT_PITCH,
@@ -44,7 +45,6 @@ enum ParamId : unsigned int
 	PT_EXPOSURE,
 	PT_BACKDROP,///< the source only
 	PT_MIX,     ///< the Over only
-	PT_AUDIO,
 
 	PT_ABOUT_TEXT,
 	PT_COUNT = PT_ABOUT_TEXT + 1 + stoatworks::about::kButtonCount

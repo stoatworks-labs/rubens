@@ -70,6 +70,7 @@ const ControlInfo kTable[] = {
 	option( PT_CHANNEL, "Channel", "Audio", 0.0f, kChannelNames, static_cast< int >( Channel::Count ) ),
 	option( PT_FFT_LAW, "FFT Law", "Audio", 0.0f, kLawNames, static_cast< int >( FftLaw::Count ) ),
 	standard( PT_VOLUME, "Volume", "Audio", ParamFromVolume( 145.0 ) ),
+	{ PT_AUDIO, "Audio", "Audio", Kind::Buffer, 0.0f, nullptr, 0 },
 
 	standard( PT_LENGTH, "Length", "Tube", ParamFromLength( 1.524 ) ),
 	standard( PT_PITCH, "Hole Pitch", "Tube", ParamFromPitch( 0.022 ) ),
@@ -85,7 +86,6 @@ const ControlInfo kTable[] = {
 	standard( PT_EXPOSURE, "Exposure", "View", ParamFromExposure( 0.0 ) ),
 	option( PT_BACKDROP, "Backdrop", "View", 1.0f, kBackdropNames, static_cast< int >( Backdrop::Count ) ),
 	standard( PT_MIX, "Mix", "View", 1.0f ),
-	{ PT_AUDIO, "Audio", "Audio", Kind::Buffer, 0.0f, nullptr, 0 },
 };
 static_assert( sizeof( kTable ) / sizeof( kTable[ 0 ] ) == PT_ABOUT_TEXT, "every control needs a row in the table" );
 } // namespace
