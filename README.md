@@ -47,14 +47,14 @@ the Grid backdrop, 5.5 s into the harness's track (`--frames 330`).</sub>
 
 ## Download
 
-**[v0.1.1](https://github.com/stoatworks-labs/rubens/releases/tag/v0.1.1)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.1.2](https://github.com/stoatworks-labs/rubens/releases/tag/v0.1.2)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`rubens-0.1.1-macos-universal.dmg`](https://github.com/stoatworks-labs/rubens/releases/download/v0.1.1/rubens-0.1.1-macos-universal.dmg) | 1.2 MB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`rubens-0.1.2-macos-universal.dmg`](https://github.com/stoatworks-labs/rubens/releases/download/v0.1.2/rubens-0.1.2-macos-universal.dmg) | 1.2 MB |
 | Universal (Apple Silicon + Intel) · .zip archive | [`rubens-macos-universal.zip`](https://github.com/stoatworks-labs/rubens/releases/latest/download/rubens-macos-universal.zip) | 1.1 MB |
 
 </details>
@@ -64,8 +64,8 @@ the Grid backdrop, 5.5 s into the harness's track (`--frames 330`).</sub>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`rubens-0.1.1-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/rubens/releases/download/v0.1.1/rubens-0.1.1-windows-x86_64-setup.exe) | 377 KB |
-| x64 · .zip archive | [`rubens-windows-x86_64.zip`](https://github.com/stoatworks-labs/rubens/releases/latest/download/rubens-windows-x86_64.zip) | 490 KB |
+| x64 · .exe installer | [`rubens-0.1.2-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/rubens/releases/download/v0.1.2/rubens-0.1.2-windows-x86_64-setup.exe) | 376 KB |
+| x64 · .zip archive | [`rubens-windows-x86_64.zip`](https://github.com/stoatworks-labs/rubens/releases/latest/download/rubens-windows-x86_64.zip) | 489 KB |
 
 </details>
 
@@ -206,7 +206,10 @@ and their music, where 3 Pa and 145 dB make the kicks flare the flames by 70–8
 
 ## Status
 
-**v0.1.1, and early days.** It has run in Resolume only briefly, in Arena on Windows and
+**v0.1.2, 3 December 2026, and early days.** v0.1.2 moves Resolume's audio-source picker to the
+end of the Audio group, so Arena shows one Audio section instead of a second one below View
+([#1](https://github.com/stoatworks-labs/rubens/issues/1)); names and groups are unchanged, so
+v0.1.1's saved settings carry over. The rest is v0.1.1's. It has run in Resolume only briefly, in Arena on Windows and
 on a Mac (below), never in a show, and it has never opened a live audio device: every sound it
 has heard was fed to it. `oxbow probe` reads the bundles as a host does (`SW Rubens` / `RU01` /
 source, `SW Rubens Over` / `RU02` / effect) and `oxbow selftest` renders through each. On Windows
