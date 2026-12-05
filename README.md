@@ -50,15 +50,15 @@ the Grid backdrop, 5.5 s into the harness's track (`--frames 330`).</sub>
 
 ## Download
 
-**[v0.1.2](https://github.com/stoatworks-labs/rubens/releases/tag/v0.1.2)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.1.3](https://github.com/stoatworks-labs/rubens/releases/tag/v0.1.3)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`rubens-0.1.2-macos-universal.dmg`](https://github.com/stoatworks-labs/rubens/releases/download/v0.1.2/rubens-0.1.2-macos-universal.dmg) | 1.2 MB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`rubens-macos-universal.zip`](https://github.com/stoatworks-labs/rubens/releases/latest/download/rubens-macos-universal.zip) | 1.1 MB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`rubens-0.1.3-macos-universal.dmg`](https://github.com/stoatworks-labs/rubens/releases/download/v0.1.3/rubens-0.1.3-macos-universal.dmg) | 1.3 MB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`rubens-macos-universal.zip`](https://github.com/stoatworks-labs/rubens/releases/latest/download/rubens-macos-universal.zip) | 1.2 MB |
 
 </details>
 
@@ -67,8 +67,8 @@ the Grid backdrop, 5.5 s into the harness's track (`--frames 330`).</sub>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`rubens-0.1.2-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/rubens/releases/download/v0.1.2/rubens-0.1.2-windows-x86_64-setup.exe) | 376 KB |
-| x64 · .zip archive | [`rubens-windows-x86_64.zip`](https://github.com/stoatworks-labs/rubens/releases/latest/download/rubens-windows-x86_64.zip) | 489 KB |
+| x64 · .exe installer | [`rubens-0.1.3-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/rubens/releases/download/v0.1.3/rubens-0.1.3-windows-x86_64-setup.exe) | 404 KB |
+| x64 · .zip archive | [`rubens-windows-x86_64.zip`](https://github.com/stoatworks-labs/rubens/releases/latest/download/rubens-windows-x86_64.zip) | 548 KB |
 
 </details>
 
