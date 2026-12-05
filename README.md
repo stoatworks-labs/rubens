@@ -341,7 +341,7 @@ played no sound, so the stills show no difference the music would make (Textbook
 one, draws like the defaults there). The other v0.1.3 changes are proven by the harness against
 what Resolume does (below), not watched in Resolume.
 
-**On Windows**, v0.1.3: WINDOWS_PENDING. Earlier, in Arena 7.27.1 on win-lab (software
+**On Windows**, v0.1.3: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 8 presets exactly; the gate passed 15 checks and failed none (4 skipped). Earlier, in Arena 7.27.1 on win-lab (software
 rendering, Mesa llvmpipe, no GPU and no
 sound device), the fleet's Arena gate passed 15 of 15 with 4 skipped, with v0.1.1's own x64
 DLLs from its zip (19 November 2026), and twice for v0.1.0: with the release's

@@ -49,7 +49,7 @@ the harness's own music, 5.5 s in.*
 > Resolume's own sound analysis (see [Where the sound comes from](#where-the-sound-comes-from)).
 > v0.1.3 was loaded in Arena 7.29 on the Mac, where all eight presets were listed and recalled
 > exactly through Arena's remote-control interface and each was drawn as a still; v0.1.3 on
-> Windows: WINDOWS_PENDING. It has **never been in a show** and
+> Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 8 presets exactly; the gate passed 15 checks and failed none (4 skipped). It has **never been in a show** and
 > **never been driven by a real audio input**: every sound it has heard was fed to it.
 > What the flames and the hot air look like is **chosen**, not measured, and no source gives a
 > working tube's gas pressure or sound level (see [Known limits](#known-limits)). Try it on a
@@ -534,7 +534,7 @@ Windows  %LOCALAPPDATA%\rubens\logs\rubens.YYYY-MM-DD.log
 
 - **Run in Resolume only briefly**, in Arena 7.27.1 on Windows (software rendering, no sound
   device) and Arena 7.29.0 on a Mac; v0.1.3 only had its presets listed, recalled and drawn as
-  stills in Arena 7.29 on the Mac (v0.1.3 on Windows: WINDOWS_PENDING). Nothing is known yet
+  stills in Arena 7.29 on the Mac (v0.1.3 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 8 presets exactly; the gate passed 15 checks and failed none (4 skipped)). Nothing is known yet
   about a whole show, how it performs in Resolume, or a real audio input: every sound it has
   heard was fed to it, never captured.
 - **A composition saved with an audio input chosen** should find it again when the menu is

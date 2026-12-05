@@ -67,7 +67,7 @@ and the "Arena presets" step. In Arena 7.29 on this Mac, over REST only: both lo
 presets listed and recalled exactly (`arena_presets.py check`), each drawn as a still on a test
 picture (`arena_presets.py shots`); the Mac rig plays no sound, so the stills cannot show
 anything audio-driven (Textbook Dips draws like the defaults there). Nothing else of v0.1.3 was
-watched in Arena. v0.1.3 on Windows: WINDOWS_PENDING.
+watched in Arena. v0.1.3 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 8 presets exactly; the gate passed 15 checks and failed none (4 skipped).
 
 ## The idea
 
