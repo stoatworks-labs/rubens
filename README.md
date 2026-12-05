@@ -15,7 +15,7 @@
 > 246.59 m/s to **0.15%** at modes 10 and 14 (air's sound speed is 27% off). Fed a slow sine
 > through earshot, the flames dip to **0.838** of their quiet height and cross it again at a
 > swing of **4.43** times the gas overpressure, against **4.33** from the √Δp model. The same
-> audio at 24, 30, 60 and 240 fps gives **bit-identical** flames. **15** deliberately wrong
+> audio at 24, 30, 60 and 240 fps gives **bit-identical** flames. **16** deliberately wrong
 > models and **25** one-character mutants of the shipped code are all caught. What the flames
 > and the hot air above them look like is **chosen**, not measured, and no source gives a
 > working tube's gas pressure or sound level: see [Status](#status).
@@ -28,6 +28,9 @@
 > master, up to 12 rises and falls in a second in a third of the picture where the line is
 > six. **Gas 30 Pa** or **Volume 130 dB** brought every clip back under it. The whole picture
 > never went over at the defaults. The row of evenly spaced flames is also a regular pattern.
+> **For a show, start from a preset**: all eight in Resolume's preset menu raise Gas to 30 or
+> 100 Pa and measure at most half a flash a second in part of the picture, and none over the
+> whole of it, with loud music ([Presets](#presets-in-resolumes-preset-menu)).
 > See [Flashing](#flashing) and the user guide before you put it in front of an audience.
 
 Rubens' flame tube for [Resolume](https://resolume.com) Arena and Avenue, as a pair of FFGL
@@ -131,6 +134,15 @@ another day finds the same device, and a device that has gone shows as missing r
 quietly becoming another one. **Rescan Inputs** lists what is plugged in now. The device is
 opened off the render thread.
 
+**The inputs are listed once, the first time a Rubens is shown** (its first draw), and every
+Rubens after that reuses the list. Until then the menu holds only None (host FFT), System
+default and empty slots. Resolume creates plugin instances it never draws, even while it is
+only scanning its plugins, and from v0.1.3 none of those asks the system for its devices.
+**Plug a device in later and press Rescan Inputs** to see it. v0.1.2 and earlier listed the
+devices in every instance's constructor, each time Resolume created one: on a Mac a CoreAudio
+enumeration each time, the pattern that crashed Arena in a sibling plugin's (eidophone's)
+testing. Nobody saw rubens crash from it; v0.1.3 removes it anyway.
+
 **On macOS the microphone permission belongs to Resolume, not to this plugin.** The first time
 any plugin inside Resolume opens an input, macOS asks whether *Resolume* may use the
 microphone. If that was refused, macOS hands Resolume silence rather than an error: after 3 s
@@ -145,7 +157,11 @@ whose level follows the band. The tube still picks its resonances out of the noi
 loud bands still dip or flare the flames; but **the melody is gone** (which notes, so which
 modes), **so are the transients inside a frame**, **the level is not calibrated**, and **it
 steps once a frame**, so unlike the audio-input path it depends on the frame rate. The
-fallback also drives while a chosen input is opening, missing or failed.
+fallback also drives while a chosen input is opening, missing or failed. **Before v0.1.3 the
+fallback dimmed in some views**: Resolume draws each instant more than once (its preview, its
+output, thumbnails), and a draw with no time passed zeroed the band levels, so the next frame's
+noise started again from silence and the flames came out up to half a centimetre lower than
+when drawn once. A repeat now changes nothing.
 
 **What Resolume's FFT holds was measured**, in Arena 7.29.0 on a Mac: 64 bins, linear, 375 Hz
 each from 0 to 24 kHz (half Arena's 48 kHz audio engine rate, whatever the clip's own rate),
@@ -204,14 +220,62 @@ relighting the stage (a real tube's quiet flames grow with the gas pressure). Ga
 are not anchored by any source read: the defaults were set on Resolume's bundled demo clips
 and their music, where 3 Pa and 145 dB make the kicks flare the flames by 70–85%.
 
+## Presets in Resolume's preset menu
+
+From v0.1.3, **eight presets** appear in Resolume's own preset menu (the dropdown at the top of
+the plugin's panel): five for SW Rubens and three for SW Rubens Over. rubens has no Preset
+control of its own, so these are Arena-only. **Every one raises Gas to 30 or 100 Pa**, the fix
+for flashing measured below. The gas then pushes harder than the music swings it, so the loud
+places dip rather than flare, the textbook way up, and the flames move less (at 100 Pa, much
+less). The defaults flash more than the guidance allows with loud music; the presets don't.
+Start from one for a show.
+
+SW Rubens (under Sources):
+
+- **Textbook Dips**: the defaults at Gas 100 Pa: dips, not flares.
+- **Stiff Jets on Black**: the same on the Black backdrop, Shimmer 0.3.
+- **Long Tube**: a 3 m tube with 1.9 cm holes (160 of them), Gas 30 Pa, Flame 12 cm.
+- **Schlieren Dots**: Gas 100 Pa on the Dots backdrop, 15 m behind, Shimmer 1: the heat bending
+  the dots.
+- **Small Holes Low Flames**: 0.5 mm holes, Gas 100 Pa, Flame 5 cm, on Black, Exposure +0.5 stop.
+
+SW Rubens Over (under Video Effects):
+
+- **Heat Haze**: Gas 100 Pa, Distance 20 m, Shimmer 0.8: your clip wobbling behind the flames.
+- **Long Tube Curtain**: a 3 m tube with 1.9 cm holes, Gas 30 Pa, Flame 12 cm, Distance 10 m.
+- **Gentle Glow**: Gas 100 Pa, Flame 5 cm, Shimmer 0.2, Distance 3 m, Exposure −1 stop.
+
+Every preset sets Length, Hole Pitch, Hole Size, Gas, Flame, Shimmer, Distance and Exposure,
+and on SW Rubens the Backdrop. **They leave alone** Audio Input, Rescan Inputs, Channel, FFT Law,
+Resolume's Audio setting, Volume, Field Width and Tube Height, and on the Over Mix and Arena's
+own Opacity: recalling one never changes which input you hear, how loud it drives the tube or
+how the tube is framed. The flash figures were measured at the default Volume (145 dB).
+
+Nothing needs installing. Inside Resolume the plugin writes the presets on first load into
+`Documents/Resolume Arena/Presets/Sources/SW Rubens/` and
+`Documents/Resolume Arena/Presets/Video Effects/SW Rubens Over/` (Avenue's own folders in
+Avenue). It only replaces a preset it wrote and you haven't edited; delete the folder to get
+them back. `STOATWORKS_ARENA_PRESETS=off` stops it writing anything. Outside Resolume it writes
+nothing.
+
 ## Status
 
-**v0.1.2, 3 December 2026, and early days.** v0.1.2 moves Resolume's audio-source picker to the
-end of the Audio group, so Arena shows one Audio section instead of a second one below View
+**v0.1.3, December 2026, and early days.** v0.1.3 lists the audio inputs once, the first time
+a Rubens is shown, instead of in every instance Resolume creates (press Rescan Inputs for a
+device plugged in later); keeps the "None (host FFT)" flames from dimming when Resolume draws an
+instant more than once; hands Resolume's GL state back exactly; caps the audio a frame takes
+after a pause, so a layer coming back on no longer stalls a frame; on a software renderer draws
+at a lower resolution instead of taking seconds a frame (on a GPU nothing changes after the
+first few frames); makes its log folder without a shell; and adds the eight presets above.
+Names, groups and ids are unchanged, so saved compositions carry over.
+
+v0.1.2 moved Resolume's audio-source picker to the end of the Audio group, so Arena shows one
+Audio section instead of a second one below View
 ([#1](https://github.com/stoatworks-labs/rubens/issues/1)); names and groups are unchanged, so
-v0.1.1's saved settings carry over. The rest is v0.1.1's. It has run in Resolume only briefly, in Arena on Windows and
-on a Mac (below), never in a show, and it has never opened a live audio device: every sound it
-has heard was fed to it. `oxbow probe` reads the bundles as a host does (`SW Rubens` / `RU01` /
+v0.1.1's saved settings carry over.
+
+It has run in Resolume only briefly, in Arena on Windows and on a Mac (below), never in a show,
+and it has never opened a live audio device: every sound it has heard was fed to it. `oxbow probe` reads the bundles as a host does (`SW Rubens` / `RU01` /
 source, `SW Rubens Over` / `RU02` / effect) and `oxbow selftest` renders through each. On Windows
 both DLLs build under MSVC in CI and load as a host loads them (`tools/wincheck.ps1`: name, id,
 type, 22 parameters each). The [user guide](docs/USER-GUIDE.md) is also on the
@@ -270,7 +334,15 @@ run to run, with the flames out over part of the tube: the Over's 60 px here aga
 before, the source's 128.5 px against 123.5 px. Arena's window list showed no prompt, and the
 compositions and preferences were as before.
 
-**On Windows**, in Arena 7.27.1 on win-lab (software rendering, Mesa llvmpipe, no GPU and no
+**v0.1.3**, in Arena 7.29 on the same Mac, driven over its REST API: both plugins loaded, all
+eight presets were listed in Resolume's preset menu and each recalled exactly, and each was
+drawn there as a still on a test picture. That is all: none was watched moving, and the Mac
+played no sound, so the stills show no difference the music would make (Textbook Dips, for
+one, draws like the defaults there). The other v0.1.3 changes are proven by the harness against
+what Resolume does (below), not watched in Resolume.
+
+**On Windows**, v0.1.3: WINDOWS_PENDING. Earlier, in Arena 7.27.1 on win-lab (software
+rendering, Mesa llvmpipe, no GPU and no
 sound device), the fleet's Arena gate passed 15 of 15 with 4 skipped, with v0.1.1's own x64
 DLLs from its zip (19 November 2026), and twice for v0.1.0: with the release's
 own x64 DLLs, from the v0.1.0 zip, and before that with a pre-tag build of the release workflow
@@ -334,7 +406,29 @@ throughout.
   shaders. Wall time per frame, the duct and earshot included: 1.5–2.4 ms at 720p and 1080p,
   3.5–3.7 ms at 4K. The duct alone: 7.5–7.7 ms per second of audio. Re-measured on the released
   tree on 2026-11-18: the source 0.57 ms at 1080p, 2.28 ms at 4K; the Over 0.59 and 2.38 ms;
-  the duct 7.57 ms per second of audio.
+  the duct 7.57 ms per second of audio. On v0.1.3 (2026-12-05): the source 0.58 ms at 1080p,
+  2.45 ms at 4K; the Over 0.61 and 2.45 ms; the duct 7.68 ms per second of audio.
+
+Added for v0.1.3 (2026-12-05, `tools/verify.sh` all green, the oxbow and "Arena presets" steps
+included):
+
+- **Constructors.** The first SW Rubens 0.06 ms, the first Over 0.04 ms (v0.1.2: 1.22 and
+  0.87 ms), and neither lists the audio devices (v0.1.2: once each). Outside Resolume a
+  constructor touches no disk; the log folder is made by the first line logged, through a path
+  with a quote and a space (v0.1.2's shell command failed on the quote).
+- **Repeats.** Every frame drawn three times at the same host time is byte for byte the frame
+  drawn once, both plugins, on the feed and on "None (host FFT)" (v0.1.2: 24,309 bytes differed
+  on the fallback, the flames up to 0.56 cm lower).
+- **GL state.** InitGL, six frames, a Rescan, every backdrop and DeInitGL hand back every item
+  of the host's state checked (v0.1.2: 39 wrong).
+- **A pause.** After 1.5 s with no frame drawn, the next frame takes at most a quarter second
+  of audio, for the longest, finest tube (v0.1.2: 7,988 samples, 17 ms of the frame).
+- **The resolution governor.** On this Mac's GPU the first draw in a process is at an eighth of
+  the resolution while it times the GPU, full resolution by the fourth frame, and from then on
+  byte for byte the picture with the governor off. On Apple's software renderer the worst
+  frame after the first is under 400 ms at 640x360 and 1920x1080 (v0.1.2: 1.5 s and 13.9 s);
+  it draws at a lower resolution and scales up. The Over at Mix 0 still hands its clip back at
+  full resolution.
 
 ### Flashing
 
@@ -360,6 +454,21 @@ the same stems layered and mastered to about −11 dBFS RMS, and limited to abou
   over those 12 mixes at 2. One at a time on the source with those mixes: Volume 135 dB, 6;
   Gas 10 Pa, 7; Gas 100 Pa, 0; Flame 5 cm, 2; Field Width 6 m, 5. Exposure −2 stops still
   measured 8, and the Black backdrop is no better than Grid.
+
+**The presets (v0.1.3)**, measured the same way through `rutest --film` (384x216, 60 fps,
+7.5 s) on the harness's track as a file (about −14 dBFS RMS) and a louder copy (about −6), at
+the default Volume. Here in flashes a second (half the rises and falls):
+
+| | track: part / whole picture | loud: part / whole picture |
+| --- | --- | --- |
+| SW Rubens, the defaults | 2.5 / 1 | **4.5 / 3** |
+| SW Rubens Over, the defaults | 2.5 / 1 | **4.5 / 2** |
+| the five SW Rubens presets | 0 / 0 | Stiff Jets on Black 0.5 / 0, the rest 0 / 0 |
+| the three Over presets | 0 / 0 | 0 / 0 |
+
+The guidance's line is three a second. Every preset raises Gas to 30 or 100 Pa, the fix the
+bullets above found. The pilot lamp blinks at 2 Hz, but only while a chosen input is opening
+or missing, and only in a few pixels.
 
 No default was changed for this. The flash check counts flashes only: the row of flames is also
 a regular pattern, 69 evenly spaced stripes across about a quarter of the picture at the
@@ -413,6 +522,15 @@ user guide's "Flashing, and keeping it safe" has the table.
   range and the middle of each slider.
 - **Resolume in a show.** Run in Arena only briefly, never in a composition of several layers,
   at 4K, on a GPU under Windows, or through a show; its cost was measured only offline.
+- **A composition saved with a device chosen.** From v0.1.3 the device menu holds only its
+  fixed entries until the first draw, and the saved choice is held and applied then. The
+  harness checks that order; reopening such a composition in Arena hasn't been tried.
+- **One instance drawn at two sizes** (if Resolume draws a preview and the output at different
+  sizes from one instance) reallocates the plume buffer on every draw. Found, not fixed, not
+  measured in Resolume.
+- **The governor in Resolume.** It was checked on this Mac's GPU and Apple's software renderer
+  in the harness; in Arena it has not been watched, and on Windows' software rendering
+  (llvmpipe, which has GPU timestamps) not at all.
 
 ## Browser demo
 
@@ -431,7 +549,8 @@ flames flare with loud music rather than dip, and the page says so and offers th
 turn it the right way up; the flames jump with the beats, and the page says that at the top. It
 is a demo, not the plugin, and the page lists what it leaves out. Its track at the defaults
 measures 8 in the flash check (over the line in a third of the picture); its Gas 30 Pa and
-Volume 130 dB presets measure 0.
+Volume 130 dB presets measure 0. The page's presets are its own: the eight in Resolume's menu
+are Resolume's, not on the page.
 
 ## Build
 
@@ -469,9 +588,10 @@ OXBOW=/path/to/oxbow tools/verify.sh
 That's the whole lot, under bash: shader hygiene and `glslc`, the submodule pin and the
 earshot snapshot, a fresh universal build with no warnings, both bundles' architecture, plist
 and ad-hoc signature, a host's view of them through `oxbow` (required), every check at two
-rasters and five on the software renderer, the checks that need no GL context, the pipe, the
-negative controls, the mutants, the sweep for dead controls and the render cost. No step opens
-an audio device. `CLAUDE.md` lists the checks one by one.
+rasters and six on the software renderer, the checks that need no GL context, the pipe (and
+every frame drawn three times against once), the negative controls, the mutants, the sweep for
+dead controls, that the compiled-in Arena presets match `presets/arena.json`, and the render
+cost. No step opens an audio device. `CLAUDE.md` lists the checks one by one.
 
 A clip through the Over, with its soundtrack:
 

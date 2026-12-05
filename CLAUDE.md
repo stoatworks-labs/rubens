@@ -50,8 +50,10 @@ shaders, the Over's alpha, the fallback (`AudioInput::Pull`), the device menu
   WebGL2 gaps, `glslc`, the submodule pin, the earshot snapshot, a fresh universal build with
   no warnings outside `external/`, lipo, plist, ad-hoc signature, `oxbow probe` and
   `selftest` for both bundles -- oxbow is required, never skipped; every check at 1280x720 and
-  320x180; five again on Apple's software renderer; `--offline`; `--pipe` for both plugins;
-  the negative controls; 25 mutants; the sweep; the bench). The build directory (default
+  320x180, `--construct` first; six again on Apple's software renderer (`--govern` among
+  them); `--offline`; `--pipe` for both plugins, and `--film 40 --repeat 3` byte for byte
+  against `--film 40`; the 16 negative controls; 25 mutants; the sweep; "Arena presets"
+  (the compiled-in XML matches `presets/arena.json`); the bench). The build directory (default
   `build-verify/`) is cleared first; `KEEP_BUILD=1` reuses it. About 5 minutes.
 - One check at a time, each at both rasters (`--size WxH`: that raster alone):
   - **Physics, CPU only** (also under `--offline`, no GL context): `--resonance` (the
@@ -71,9 +73,20 @@ shaders, the Over's alpha, the fallback (`AudioInput::Pull`), the device menu
     integral; the displacement against Distance × ∇P; where the Over reads its clip),
     `--alpha` (Mix 0 exact; a transparent clip stays transparent; premultiplied valid; the
     source opaque), `--resize` (a raster change mid-run equals a fresh instance), `--clock`
-    (499 million ms), `--state` (the host's GL state given back).
+    (499 million ms), `--state` (the host's GL state given back, InitGL and DeInitGL
+    included).
+  - **Resolume's habits (v0.1.3)**: `--construct` (the process's first constructors under
+    1 ms, no device listing, no log folder; must run first in its process), `--repeat` (each
+    instant drawn three times is byte for byte drawn once, feed and host FFT), `--govern` (GPU:
+    full resolution and byte-identical after the first frames; software: the worst frame
+    under 400 ms at 640x360 and 1080p), `--stall` (after 1.5 s with no frame, the next takes
+    at most a quarter second of the tap).
   - **Audio**: `--device` (the menu, states, lamp and slide-in on a scripted backend).
   - **Plumbing, no GL**: `--names`, `--cues`.
+- Harness flags: `--repeat N` (every frame drawn N times at one host time, as Resolume's
+  preview, output and thumbnails do); `--governor` (the shipped resolution governor on: it is
+  **off in every other check and render**); `--frametime` (a mode: each frame's wall time to
+  `glFinish` at `--size`/`--set`, with `RUTEST_RENDERER=software` for the slow case).
 - The checks can fail: `./build/rutest --negative` (16 wrong models), `tools/mutate.sh`
   (25 mutants, arm64, 320x180, perl alarm at 300 s; its own build tree, never a shared one).
 - No dead controls: `python3 tools/sweep.py --build build` (`--bare` drops the contexts).
@@ -83,6 +96,12 @@ shaders, the Over's alpha, the fallback (`AudioInput::Pull`), the device menu
   scripted backend only for `--device`; verify.sh exports it for oxbow and the sweep. With it
   set the plugin neither lists devices nor looks a saved name up (earshot's lookup starts
   CoreAudio). A microphone prompt in a test run is a bug.
+- **Arena presets** (AGENTS.md, "Arena-native presets"): edit `presets/arena.json` (host
+  0..1 values, options by name), then
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build .`
+  to write `presets/arena/**.xml`; commit both (`cmake/ArenaPresets.cmake` compiles them in).
+  `arena_presets.py harvest .` re-reads the control list from a running Arena into
+  `presets/arena-schema.json`. Measure a new preset's flashing before shipping it.
 - Shared Mac: arm64 builds while iterating, no 4K loops, never kill a process you didn't start.
 
 ## Notes
@@ -102,6 +121,19 @@ shaders, the Over's alpha, the fallback (`AudioInput::Pull`), the device menu
   packed`, `noise1`–`noise4`) must not be identifiers; `verify.sh` greps for them.
 - Override `SetTextParameter` to return `FF_SUCCESS` for the About block, or no host can
   instantiate the plugin.
+- **Constructors stay in microseconds and touch nothing.** Arena constructs instances it never
+  draws (its plugin scan among them). No device listing, no heavy tables, no earshot, no log
+  file: that work is `AudioInput::Prepare()`, from the first InitGL, once per process. Never
+  start a thread from a plugin constructor or a static (dlclose runs under dyld's loader
+  lock). The constructor's one exception is `installBundled` (the presets), inside Arena or
+  Avenue only.
+- **`ScopedGLState` wraps InitGL, ProcessOpenGL and DeInitGL**; anything new a pass binds or
+  enables must be in it, or `--state` fails.
+- **The governor's timer**: Apple's software renderer has no GL timestamps (wall time after
+  `glFlush` instead); WebGL2 flags the timestamp query itself, so it is gated on the
+  GL_VERSION string; nested GL_TIME_ELAPSED queries are illegal, hence timestamps.
+- `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored from the kit
+  (`sync.sh`): fix the master, never here. The wasm skips `ArenaPresets.cpp`.
 - `rubens_core` is an OBJECT library: each plugin registers itself from a file-scope
   constructor nothing references.
 - The macOS build must be universal. Check with `lipo`, never the build log.

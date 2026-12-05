@@ -7,7 +7,9 @@
 > with the same music mastered to an ordinary release level (about −11 dBFS RMS) **24 of 33**
 > demo clips went over through SW Rubens Over, up to 11 rises and falls in a second in a third
 > of the picture, and with a louder master (about −9.5 dBFS RMS) all 33 did. **Gas 30 Pa** or
-> **Volume 130 dB** brought every one of them back within it. Flashing light can trigger
+> **Volume 130 dB** brought every one of them back within it. **For a show, start from one of
+> the presets in Resolume's preset menu**: all eight raise Gas to 30 or 100 Pa and measured at
+> most half a flash a second in part of the picture with loud music. Flashing light can trigger
 > seizures in people with photosensitive epilepsy. See [Flashing, and keeping it
 > safe](#flashing-and-keeping-it-safe) before you put it in front of an audience.
 
@@ -29,7 +31,7 @@ flame you see is its own hole's fuel flow, sample by sample.
 *One frame of SW Rubens on its defaults, from the offline harness, not captured from Resolume:
 the harness's own music, 5.5 s in.*
 
-> **Before you rely on this:** it's at **v0.1.1**, and early days. What's
+> **Before you rely on this:** it's at **v0.1.3**, and early days. What's
 > established is established offline, on an Apple Silicon Mac (macOS 26), by a harness that
 > drives the plugins' own classes in a headless GL context, at two rasters and partly on Apple's
 > software renderer, and feeds them audio through the same path a device would use. The pipe's
@@ -38,13 +40,16 @@ the harness's own music, 5.5 s in.*
 > tubes to 4.4%. The flames' spacing, read off the rendered picture, matches the theory with
 > propane's sound speed to 0.15%. Fed a slow tone, the flames dip to 0.838 of their quiet height
 > and cross it again at a swing 4.43 times the gas pressure, where the model says 4.33. The same
-> audio at 24, 30, 60 and 240 fps gives bit-identical flames. Fifteen models that are wrong on
+> audio at 24, 30, 60 and 240 fps gives bit-identical flames. Sixteen models that are wrong on
 > purpose and twenty-five one-character changes to the shipped code are all caught.
 > In Resolume it has run only briefly: in Arena 7.27.1 on Windows on software rendering, where
 > the fleet's Arena gate passed 15 of 15 (4 skipped: that machine has no sound device, so the
 > controls that need sound weren't tried), and in Arena 7.29.0 on a Mac, where both showed every
 > control, kept a half-transparent clip's alpha right, and moved to a demo drum loop on
-> Resolume's own sound analysis (see [Where the sound comes from](#where-the-sound-comes-from)). It has **never been in a show** and
+> Resolume's own sound analysis (see [Where the sound comes from](#where-the-sound-comes-from)).
+> v0.1.3 was loaded in Arena 7.29 on the Mac, where all eight presets were listed and recalled
+> exactly through Arena's remote-control interface and each was drawn as a still; v0.1.3 on
+> Windows: WINDOWS_PENDING. It has **never been in a show** and
 > **never been driven by a real audio input**: every sound it has heard was fed to it.
 > What the flames and the hot air look like is **chosen**, not measured, and no source gives a
 > working tube's gas pressure or sound level (see [Known limits](#known-limits)). Try it on a
@@ -95,6 +100,9 @@ it trips SmartScreen once: **More info** → **Run anyway**. Or skip the install
    **Distance** up and it bends the backdrop further.
 5. For your own footage, put **SW Rubens Over** on a clip. The tube burns in front of it and your
    clip is the backdrop, seen through the hot air.
+6. Before a show, pick a starting point from Resolume's preset menu, the dropdown at the top of
+   the panel (see [Presets](#presets-in-resolumes-preset-menu)). The defaults can flash with
+   loud music; the presets don't.
 
 The defaults: Audio Input None (host FFT), Channel L+R, FFT Law Linear Mag, Volume 145 dB, Length
 1.524 m, Hole Pitch 2.2 cm, Hole Size 0.92 mm, Gas 3 Pa, Flame 20 cm, Shimmer 0.5, Distance 6 m,
@@ -159,6 +167,52 @@ barely move.
 
 ---
 
+## Presets in Resolume's preset menu
+
+From v0.1.3 Resolume's own preset menu (the dropdown at the top of the plugin's panel) has
+**eight presets**: five for SW Rubens and three for SW Rubens Over. Rubens has no Preset control
+of its own, so these are only in Resolume's menu.
+
+**Every one raises Gas to 30 or 100 Pa.** That is the fix for flashing (see the next section):
+the gas pushes harder than the music swings it, so the loud places dip rather than flare, and
+the flames move less, much less at 100 Pa. With loud music the defaults went over the flash
+guidance; the presets measured at most half a flash a second in part of the picture, and none
+over the whole picture. **Start from one of these for a show.**
+
+SW Rubens (under Sources):
+
+| Preset | What it is |
+| --- | --- |
+| **Textbook Dips** | The defaults at Gas 100 Pa: the loud places dip, the textbook way up. |
+| **Stiff Jets on Black** | The same on the Black backdrop, Shimmer 0.3. |
+| **Long Tube** | A 3 m tube with 1.9 cm holes (160 of them), Gas 30 Pa, Flame 12 cm. |
+| **Schlieren Dots** | Gas 100 Pa on the Dots backdrop, 15 m behind, Shimmer 1: the heat bending the dots. |
+| **Small Holes Low Flames** | 0.5 mm holes, Gas 100 Pa, Flame 5 cm, on Black, Exposure +0.5 stop. |
+
+SW Rubens Over (under Video Effects):
+
+| Preset | What it is |
+| --- | --- |
+| **Heat Haze** | Gas 100 Pa, Distance 20 m, Shimmer 0.8: your clip wobbling behind the flames. |
+| **Long Tube Curtain** | A 3 m tube with 1.9 cm holes, Gas 30 Pa, Flame 12 cm, Distance 10 m. |
+| **Gentle Glow** | Gas 100 Pa, Flame 5 cm, Shimmer 0.2, Distance 3 m, Exposure −1 stop. |
+
+Each sets Length, Hole Pitch, Hole Size, Gas, Flame, Shimmer, Distance and Exposure, and on SW
+Rubens the Backdrop. **They leave alone** Audio Input, Rescan Inputs, Channel, FFT Law,
+Resolume's Audio setting, Volume, Field Width and Tube Height, and on the Over Mix and Arena's
+own Opacity. So recalling one never changes which input you hear, how hard it drives the tube or
+how the tube sits in the frame. The flash figures were measured at the default Volume, 145 dB;
+turning Volume up takes you back toward the defaults' flashing.
+
+**Nothing needs installing.** Inside Resolume the plugin writes them on first load into
+`Documents/Resolume Arena/Presets/Sources/SW Rubens/` and
+`Documents/Resolume Arena/Presets/Video Effects/SW Rubens Over/` (Avenue's own folders in
+Avenue). It only ever replaces a preset it wrote and you haven't edited, so your changes stay.
+Delete the folder to get the originals back. To stop it writing anything, set the environment
+variable `STOATWORKS_ARENA_PRESETS=off` before starting Resolume.
+
+---
+
 ## Flashing, and keeping it safe
 
 **The flames flash when the music is loud against the gas.** Each kick that swings the holes
@@ -199,6 +253,7 @@ worst 6; Volume 130 dB, 2; Gas 10 Pa, 7; Gas 30 Pa, 2; Gas 100 Pa, 0; Flame 10 c
 
 What keeps it within the guidance, in everything measured:
 
+- **A preset** from Resolume's menu (above): each raises Gas to 30 or 100 Pa.
 - **Gas at 30 Pa or more**, or **Volume at 130 dB or less**. Either one kept all 33 demo clips
   within it with mastered and loud music.
 - **Not Exposure.** Two stops down still went over.
@@ -211,6 +266,20 @@ the defaults across a quarter of the picture, and the Grid backdrop is a fine gr
 whole frame (dim, about 4% of white). Broadcast guidance (ITU-R BT.1702, Ofcom) also counts
 strong regular patterns, especially ones that move, as a risk. With the flames tall or close up
 (Flame up, Field Width down, a loud tone on a resonance) the stripes fill more of the frame.
+
+**The presets.** Measured from the plugins' own output in the same way, on the harness's own
+music (about −14 dBFS RMS) and a louder copy of it (about −6), at the default Volume, in
+flashes a second (the line is three):
+
+| Setting | harness music: part / whole picture | louder: part / whole picture |
+| --- | --- | --- |
+| SW Rubens, the defaults | 2.5 / 1 | **4.5 / 3** |
+| SW Rubens Over, the defaults | 2.5 / 1 | **4.5 / 2** |
+| the five SW Rubens presets | 0 / 0 | at most 0.5 / 0 (Stiff Jets on Black) |
+| the three SW Rubens Over presets | 0 / 0 | 0 / 0 |
+
+**The lamp.** The small lamp on the speaker housing blinks twice a second, but only while a
+chosen input is opening or missing, and only over a few pixels.
 
 None of this is a substitute for warning your audience. The [browser
 demo](https://rubens-demo.stoatworks-labs.com/) opens on the defaults with the harness's own
@@ -229,6 +298,14 @@ The input is remembered **by name**, so a composition reopened another day finds
 device, and a device that has gone shows as missing rather than quietly becoming another one.
 **Rescan Inputs** lists what is plugged in now. The device is opened off the render thread.
 
+**The inputs are listed once, the first time a Rubens is shown**, and every Rubens after that
+uses the same list. Until then the menu has only None (host FFT), System default and empty
+slots. **If you plug a device in later, press Rescan Inputs** to see it. Before v0.1.3 every
+copy of the plugin Resolume created asked the system for its devices, even copies Resolume
+only made while scanning its plugins and never showed: on a Mac that is a CoreAudio
+enumeration each time, which crashed Arena in testing of another Stoatworks plugin. Rubens no
+longer does it.
+
 **On macOS the microphone permission belongs to Resolume, not to this plugin.** The first time
 any plugin inside Resolume opens an input, macOS asks whether *Resolume* may use the microphone.
 If that was refused, macOS hands Resolume silence rather than an error: after 3 s of exact zeros
@@ -244,7 +321,12 @@ bands still dip or flare the flames; but **the melody is gone** (which notes, so
 **so are the transients inside a frame**, **the level is not calibrated**, and **it steps once a
 frame**, so unlike an audio input it depends on the frame rate. It also drives while a chosen input is
 opening, missing or failed. This is the normal state with no input chosen, and the lamp shows
-amber for it. In Arena 7.29.0 on a Mac, with Arena's demo drum loop `Beat 001.wav` playing on the
+amber for it. (Resolume draws each moment more than once, for its preview, its output and its
+thumbnails. Before v0.1.3 each extra draw restarted this noise from silence, so on None (host
+FFT) the flames came out a little lower, up to half a centimetre, in some views. Now an extra
+draw changes nothing.)
+
+In Arena 7.29.0 on a Mac, with Arena's demo drum loop `Beat 001.wav` playing on the
 layer below at the defaults, the Over's flames dropped from their quiet 115 px to a median of
 about 102 px, as low as 60 px; at Volume 150 dB further, to a median between 60 and 82 px from
 one run to the next.
@@ -391,6 +473,19 @@ The pipe and its holes run on the CPU: 7.6 ms per second of audio for the defaul
 0.13 ms a frame at 60 fps. 720p measuring near 1080p is the shared GPU's clock, not the shaders.
 Nothing was timed inside Resolume or on Windows.
 
+**On a computer without a graphics card** (a software renderer), Rubens draws at a lower
+resolution and scales the picture up, instead of taking seconds a frame: from v0.1.3 the worst
+frame on Apple's software renderer is under 0.4 s at 1080p, where v0.1.2 took 13.9 s. It times
+its own drawing and only drops the resolution when a frame would take over 40 ms. On a graphics
+card the first frame after Resolume loads the plugin is drawn at an eighth of the resolution
+while it measures, and after the first few frames the picture is exactly what it was before.
+SW Rubens Over at Mix 0 always hands your clip back at full resolution.
+
+**A layer switched back on** no longer costs a stalled frame: after a pause Rubens catches up on
+at most a quarter of a second of sound in one frame. And from v0.1.3 Rubens hands Resolume's
+graphics state back as it found it (every item the offline checks look at), every frame and when it
+starts and stops, so it can't disturb what Resolume draws next.
+
 ---
 
 ## If it looks wrong
@@ -417,6 +512,14 @@ blinking red means the input is missing or failed. Rescan Inputs, or pick it aga
 **The input I used yesterday shows as missing.** It's remembered by name: plug the same device
 in, or pick another.
 
+**My device isn't in the Audio Input menu.** The menu lists the devices once, the first time a
+Rubens is shown. Plugged in since? Press **Rescan Inputs**. The menu shows no devices at all
+until a Rubens has been shown once.
+
+**The picture is soft.** On a software renderer (no graphics card) Rubens draws at a lower
+resolution to keep up; see [Performance](#performance). On a graphics card only the first few
+frames after Resolume loads the plugin can be soft.
+
 **The plugin draws nothing.** That's what a shader that won't compile looks like. The log has the
 error:
 
@@ -430,8 +533,13 @@ Windows  %LOCALAPPDATA%\rubens\logs\rubens.YYYY-MM-DD.log
 ## Known limits
 
 - **Run in Resolume only briefly**, in Arena 7.27.1 on Windows (software rendering, no sound
-  device) and Arena 7.29.0 on a Mac. Nothing is known yet about a whole show, how it performs in Resolume, or a
-  real audio input: every sound it has heard was fed to it, never captured.
+  device) and Arena 7.29.0 on a Mac; v0.1.3 only had its presets listed, recalled and drawn as
+  stills in Arena 7.29 on the Mac (v0.1.3 on Windows: WINDOWS_PENDING). Nothing is known yet
+  about a whole show, how it performs in Resolume, or a real audio input: every sound it has
+  heard was fed to it, never captured.
+- **A composition saved with an audio input chosen** should find it again when the menu is
+  first filled, the first time the plugin is shown; that has been checked offline, not by
+  reopening such a composition in Arena.
 - **Which way up the defaults are is a choice.** At Gas 3 Pa and Volume 145 dB loud music is in
   the reversal and the antinodes flare: the pattern is upside down against the textbook's. The
   textbook picture needs Gas in the tens of pascals or a quieter Volume. It was set on
@@ -460,10 +568,11 @@ Windows  %LOCALAPPDATA%\rubens\logs\rubens.YYYY-MM-DD.log
 - **Not modelled:** the jets feeding back into the pipe's sound, temperature along the tube, the
   loudspeaker's own behaviour, holes over only part of the pipe, air drawn in changing the gas,
   and flames going out.
-- **It can flash** with loud music at the defaults (see above).
+- **It can flash** with loud music at the defaults (see above); the presets don't.
 - **The inspector shows slider positions**, not decibels or metres. This guide gives the ranges
   and where the middle of each slider is.
-- **No presets** and no OpenFX version.
+- **No Preset control of its own**: the eight presets are in Resolume's preset menu only. No
+  OpenFX version.
 
 ---
 
