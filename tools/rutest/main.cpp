@@ -28,6 +28,7 @@
 
 #include "Audio.h"
 #include "Controls.h"
+#include "Diag.h"
 #include "Duct.h"
 #include "Rubens.h"
 #include "Shaders.h"
@@ -59,6 +60,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
@@ -693,6 +695,13 @@ struct Feeder
 // A rig: the real plugin, a float output framebuffer, a synthetic clock and
 // the audio fed through earshot.
 //---------------------------------------------------------------------------
+/// --repeat N: every frame drawn N times at the same host time, as Resolume
+/// draws each instant for its preview, output and thumbnails.
+int g_repeat = 1;
+/// --governor: the plugin's governor on, as shipped. Off otherwise, so every
+/// picture check draws at full resolution even on a slow renderer.
+bool g_governor = false;
+
 struct Rig
 {
 	RubensPlugin plugin;
@@ -701,6 +710,7 @@ struct Rig
 	GLuint sourceTexture = 0, outputTexture = 0, outputFBO = 0;
 	int frame  = 0;
 	double fps = 60.0;
+	int repeat = g_repeat;///< draws per frame, all at the frame's host time
 	Feeder feeder;
 	std::function< void( int ) > beforeFrame;
 
@@ -771,6 +781,7 @@ struct Rig
 			return false;
 		}
 		plugin.SetClockScaleForTest( 1.0 );
+		plugin.SetGovernorForTest( g_governor );
 		return attach( w, h, picture );
 	}
 
@@ -815,14 +826,19 @@ struct Rig
 			feeder.Frame( plugin, frame, fps );
 			plugin.SetTime( Seconds( frame ) );
 			++frame;
-			glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
-			glViewport( 0, 0, width, height );
-			glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
-			glClear( GL_COLOR_BUFFER_BIT );
-			if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
+			for( int r = 0; r < std::max( repeat, 1 ); ++r )
 			{
-				std::fprintf( stderr, "ProcessOpenGL failed\n" );
-				return false;
+				if( r > 0 )
+					plugin.SetTime( Seconds( frame - 1 ) );
+				glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
+				glViewport( 0, 0, width, height );
+				glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+				glClear( GL_COLOR_BUFFER_BIT );
+				if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
+				{
+					std::fprintf( stderr, "ProcessOpenGL failed\n" );
+					return false;
+				}
 			}
 		}
 		return true;
@@ -1203,6 +1219,8 @@ int main( int argc, char** argv )
 			             "  --frames N        frames before reading back (default 180)\n"
 			             "  --hooks N         shaders::Hook bits on the plain render (1 raw light, 2 flames only, 4 displacement, 32 no tube)\n"
 			             "  --fps N           the synthetic clock's rate (default 60)\n"
+			             "  --governor        the plugin's resolution governor on, as shipped (off in every other check and render)\n"
+			             "  --repeat N        draw every frame N times at the same host time (Resolume's preview, output, thumbnails)\n"
 			             "  --set \"Name=V\"    set a parameter by its display name (an option by its name). Repeatable.\n"
 			             "  --at N \"Name=V\"  (with --out) set it at frame N instead; an event is released the frame after\n"
 			             "  --wav PATH        the audio, fed through earshot's feed() as if from a device (default: the harness's track)\n"
@@ -1229,6 +1247,10 @@ int main( int argc, char** argv )
 			settings.push_back( argv[ ++i ] );
 		else if( argument == "--frames" && hasNext )
 			frames = std::atoi( argv[ ++i ] );
+		else if( argument == "--governor" )
+			g_governor = true;
+		else if( argument == "--repeat" && hasNext )
+			g_repeat = std::max( 1, std::atoi( argv[ ++i ] ) );
 		else if( argument == "--fps" && hasNext )
 			fps = std::strtod( argv[ ++i ], nullptr );
 		else if( argument == "--wav" && hasNext )
@@ -1356,6 +1378,43 @@ int main( int argc, char** argv )
 		result = runNegative();
 	else if( mode == "bench" )
 		result = runBench();
+	else if( mode == "frametime" )
+	{
+		//Each frame's wall time to glFinish, at --size with --set, on whichever
+		//renderer RUTEST_RENDERER picks: the worst single frame is the number.
+		Rig rig( over );
+		rig.fps = fps;
+		if( !rig.Init( width, height ) )
+			return 1;
+		rig.plugin.SetHooksForTest( debugHooks );
+		attachAudio( rig, source, &wav );
+		for( const std::string& setting : settings )
+		{
+			std::string error;
+			if( !applySetting( rig.plugin, setting, error ) )
+			{
+				std::fprintf( stderr, "--set %s: %s\n", setting.c_str(), error.c_str() );
+				return 2;
+			}
+		}
+		std::vector< double > ms;
+		for( int f = 0; f < std::max( frames, 1 ); ++f )
+		{
+			const auto start = std::chrono::steady_clock::now();
+			if( !rig.Render( 1 ) )
+				return 1;
+			glFinish();
+			ms.push_back( std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now() - start ).count() );
+		}
+		std::vector< double > sorted = ms;
+		std::sort( sorted.begin(), sorted.end() );
+		double worstAfterFirst = 0.0;
+		for( size_t i = 1; i < ms.size(); ++i )
+			worstAfterFirst = std::max( worstAfterFirst, ms[ i ] );
+		std::printf( "frametime %dx%d %s%s%s: %d frames, first %.1f ms, median %.1f ms, worst %.1f ms, worst after the first %.1f ms; last divisor %d\n", width,
+		             height, over ? "Over" : "source", g_software ? " (software)" : "", g_governor ? " (governor)" : "", static_cast< int >( ms.size() ), ms.front(),
+		             sorted[ sorted.size() / 2 ], sorted.back(), worstAfterFirst, rig.plugin.DivisorForTest() );
+	}
 	else if( !mode.empty() )
 	{
 		std::fprintf( stderr, "unknown mode --%s (try --help)\n", mode.c_str() );

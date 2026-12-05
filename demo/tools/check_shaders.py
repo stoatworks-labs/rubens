@@ -154,7 +154,7 @@ HEADER = """// GENERATED from source/Shaders.cpp by demo/tools/check_shaders.py 
 
 MANIFEST = os.path.join("demo", "wasm", "inputs.sha256")
 OUTPUTS = ("demo/rubens-core.js", "demo/rubens-core.wasm")
-REGISTRATION = ("SourcePlugin.cpp", "EffectPlugin.cpp")
+REGISTRATION = ("SourcePlugin.cpp", "EffectPlugin.cpp", "ArenaPresets.cpp")
 # earshot's device backend, which build-wasm.sh leaves out (EARSHOT_CAPTURE=OFF).
 NOT_COMPILED = ("Miniaudio.cpp", "MiniaudioImpl.cpp")
 

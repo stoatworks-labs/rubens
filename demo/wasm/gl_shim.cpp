@@ -1,7 +1,8 @@
 /*
-    The five GL entry points emscripten's WebGL2 library cannot take from the
+    The GL entry points emscripten's WebGL2 library cannot take from the
     plugin as they are: glShaderSource, glEnable, glDisable, glIsEnabled and
-    glTexImage2D. Every other GL call the plugin and the FFGL SDK make goes
+    glTexImage2D, and the governor's GPU timestamps (glQueryCounter,
+    glGetQueryObjectiv, glGetQueryObjectui64v), which WebGL2 does not have. Every other GL call the plugin and the FFGL SDK make goes
     straight to emscripten's implementation, on the page's own WebGL2 context.
     bubble's shim (pinhole's, fountain's and polyhedral's before it, with
     schlieren's glTexImage2D), with rubens' names and its two textures.
@@ -25,6 +26,12 @@
         plugin inside Resolume must. Here it reads as off and enabling it is
         ignored; the plugin draws no points. Every other capability is passed
         through unchanged.
+
+    glQueryCounter / glGetQueryObjectiv / glGetQueryObjectui64v
+        The governor (Rubens.cpp) asks for GL_TIMESTAMP's counter bits first;
+        WebGL2 has none, emscripten's glGetQueryiv reports 0, and the plugin
+        times its passes' wall time instead. These are never reached: they
+        exist so the module links, and do nothing.
 
     glTexImage2D
         The plume buffer is an R32F render target, allocated by the FFGL SDK's
@@ -121,6 +128,13 @@ void glTexImage2D( GLenum target, GLint level, GLint internalformat, GLsizei wid
 {
 	if( target != GL_TEXTURE_2D || level != 0 )
 		refuse( "is not a level-0 2D texture", internalformat, format, type );
+	//The governor's coarse composite (Rubens.cpp): FFGLFBO allocates RGBA8 as
+	//RGBA / UNSIGNED_BYTE, which ES 3.0 takes as it is.
+	if( pixels == nullptr && internalformat == GL_RGBA8 && format == GL_RGBA && type == GL_UNSIGNED_BYTE )
+	{
+		emscripten_glTexImage2D( target, level, internalformat, width, height, border, format, type, nullptr );
+		return;
+	}
 	if( type != GL_FLOAT )
 		refuse( "is not float", internalformat, format, type );
 
@@ -137,5 +151,18 @@ void glTexImage2D( GLenum target, GLint level, GLint internalformat, GLsizei wid
 	if( !( internalformat == GL_RGBA32F && format == GL_RGBA ) )
 		refuse( "uploads a table that is not the hole table", internalformat, format, type );
 	emscripten_glTexImage2D( target, level, internalformat, width, height, border, format, type, pixels );
+}
+void glQueryCounter( GLuint, GLenum ) {}
+
+void glGetQueryObjectiv( GLuint, GLenum, GLint* params )
+{
+	if( params != nullptr )
+		*params = 0;
+}
+
+void glGetQueryObjectui64v( GLuint, GLenum, GLuint64* params )
+{
+	if( params != nullptr )
+		*params = 0;
 }
 } // extern "C"

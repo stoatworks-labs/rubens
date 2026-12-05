@@ -1790,91 +1790,428 @@ int runResize( const Perturb& perturb )
 	return Verdict();
 }
 
+/// A program of the host's own: the plugin must hand it back bound.
+GLuint hostProgram()
+{
+	const char* vs = "#version 410 core\nlayout( location = 0 ) in vec4 p;\nvoid main() { gl_Position = p; }\n";
+	const char* fs = "#version 410 core\nout vec4 c;\nvoid main() { c = vec4( 1.0 ); }\n";
+	const GLuint v = glCreateShader( GL_VERTEX_SHADER ), f = glCreateShader( GL_FRAGMENT_SHADER );
+	glShaderSource( v, 1, &vs, nullptr );
+	glShaderSource( f, 1, &fs, nullptr );
+	glCompileShader( v );
+	glCompileShader( f );
+	const GLuint program = glCreateProgram();
+	glAttachShader( program, v );
+	glAttachShader( program, f );
+	glLinkProgram( program );
+	glDeleteShader( v );
+	glDeleteShader( f );
+	return program;
+}
+
 int runState( const Perturb& )
 {
-	std::printf( "\n=== state: the GL state the host hands over is the state it gets back, both plugins\n" );
+	std::printf( "\n=== state: the GL state the host hands over is the state it gets back, both plugins, ProcessOpenGL, InitGL and DeInitGL\n" );
 	for( bool over : { false, true } )
 	{
 		Rig rig( over );
-		if( !rig.Init( 320, 180 ) )
-			return 1;
-		rig.feeder.signal = musicAt;
+		//The host's own vertex array and buffer are bound across InitGL, as a
+		//host that keeps one bound would have them (wetplate, toner, fax).
 		GLuint hostArray = 0, hostBuffer = 0;
 		glGenVertexArrays( 1, &hostArray );
 		glGenBuffers( 1, &hostBuffer );
+		glBindVertexArray( hostArray );
+		glBindBuffer( GL_ARRAY_BUFFER, hostBuffer );
+		if( !rig.Init( 320, 180 ) )
+			return 1;
+		GLint initArray = 0, initBuffer = 0, initProgram = 0;
+		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &initArray );
+		glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &initBuffer );
+		glGetIntegerv( GL_CURRENT_PROGRAM, &initProgram );
+		const bool initKept = initArray == static_cast< GLint >( hostArray ) && initBuffer == static_cast< GLint >( hostBuffer ) && initProgram == 0;
+		rig.feeder.signal = musicAt;
+		const GLuint program = hostProgram();
+		GLuint hostTextures[ 8 ] = {}, readFBO = 0, renderbuffer = 0;
+		glGenTextures( 8, hostTextures );
+		for( GLuint t : hostTextures )
+		{
+			glBindTexture( GL_TEXTURE_2D, t );
+			glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA8, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr );
+		}
+		glBindTexture( GL_TEXTURE_2D, 0 );
+		glGenFramebuffers( 1, &readFBO );
+		glGenRenderbuffers( 1, &renderbuffer );
+		glBindRenderbuffer( GL_RENDERBUFFER, renderbuffer );
+		glRenderbufferStorage( GL_RENDERBUFFER, GL_RGBA8, 4, 4 );
+		glBindFramebuffer( GL_FRAMEBUFFER, readFBO );
+		glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, renderbuffer );
 		int problems = 0;
 		std::string what;
+		std::set< std::string > named;
+		auto expect = [ & ]( bool ok, const char* name ) {
+			if( !ok )
+			{
+				++problems;
+				if( named.insert( name ).second )
+					what += std::string( " " ) + name;
+			}
+		};
+		expect( initKept, "InitGL-vertex-array/buffer/program" );
 		for( int frame = 0; frame < 6; ++frame )
 		{
 			rig.feeder.Frame( rig.plugin, frame, 60.0 );
 			rig.Set( PT_RESCAN, frame == 1 ? 1.0f : 0.0f );
 			rig.Set( PT_BACKDROP, static_cast< float >( frame % 3 ) );
 			rig.Set( PT_SHIMMER, frame % 2 ? 1.0f : 0.0f );
-			glBindFramebuffer( GL_FRAMEBUFFER, rig.outputFBO );
+			glBindFramebuffer( GL_DRAW_FRAMEBUFFER, rig.outputFBO );
+			glBindFramebuffer( GL_READ_FRAMEBUFFER, readFBO );
+			glBindRenderbuffer( GL_RENDERBUFFER, renderbuffer );
 			glViewport( 0, 0, 320, 180 );
 			glBindVertexArray( hostArray );
 			glBindBuffer( GL_ARRAY_BUFFER, hostBuffer );
 			glEnable( GL_BLEND );
 			glBlendFuncSeparate( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ZERO );
+			glBlendEquationSeparate( GL_FUNC_REVERSE_SUBTRACT, GL_MAX );
 			glClearColor( 0.2f, 0.3f, 0.4f, 0.5f );
 			glEnable( GL_SCISSOR_TEST );
 			glScissor( 0, 0, 320, 180 );
-			glActiveTexture( GL_TEXTURE0 );
-			glUseProgram( 0 );
+			glPixelStorei( GL_UNPACK_ALIGNMENT, 1 );
+			glPixelStorei( GL_PACK_ALIGNMENT, 2 );
+			glPixelStorei( GL_UNPACK_ROW_LENGTH, 3 );
+			for( int u = 7; u >= 0; --u )
+			{
+				glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+				glBindTexture( GL_TEXTURE_2D, hostTextures[ u ] );
+			}
+			glActiveTexture( GL_TEXTURE3 );
+			glUseProgram( program );
 			rig.plugin.SetTime( frame / 60.0 );
 			if( rig.plugin.ProcessOpenGL( &rig.process ) != FF_SUCCESS )
 				return 1;
-			GLint viewport[ 4 ] = {}, array = 0, buffer = 0, program = 0, unit = 0, fbo = 0, src = 0, dst = 0, unpack = 0;
-			GLfloat clear[ 4 ]   = {};
-			GLboolean mask[ 4 ]  = {};
+			GLint viewport[ 4 ] = {}, array = 0, buffer = 0, prog = 0, unit = 0, draw = 0, read = 0, rb = 0, src = 0, dst = 0, eqRGB = 0, eqA = 0;
+			GLint unpack = 0, pack = 0, rowLength = 0;
+			GLfloat clear[ 4 ]  = {};
+			GLboolean mask[ 4 ] = {};
 			glGetIntegerv( GL_VIEWPORT, viewport );
 			glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &array );
 			glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &buffer );
-			glGetIntegerv( GL_CURRENT_PROGRAM, &program );
+			glGetIntegerv( GL_CURRENT_PROGRAM, &prog );
 			glGetIntegerv( GL_ACTIVE_TEXTURE, &unit );
-			glGetIntegerv( GL_FRAMEBUFFER_BINDING, &fbo );
+			glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &draw );
+			glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &read );
+			glGetIntegerv( GL_RENDERBUFFER_BINDING, &rb );
 			glGetIntegerv( GL_BLEND_SRC_RGB, &src );
 			glGetIntegerv( GL_BLEND_DST_RGB, &dst );
+			glGetIntegerv( GL_BLEND_EQUATION_RGB, &eqRGB );
+			glGetIntegerv( GL_BLEND_EQUATION_ALPHA, &eqA );
 			glGetIntegerv( GL_UNPACK_ALIGNMENT, &unpack );
+			glGetIntegerv( GL_PACK_ALIGNMENT, &pack );
+			glGetIntegerv( GL_UNPACK_ROW_LENGTH, &rowLength );
 			glGetFloatv( GL_COLOR_CLEAR_VALUE, clear );
 			glGetBooleanv( GL_COLOR_WRITEMASK, mask );
-			auto expect = [ & ]( bool ok, const char* name ) {
-				if( !ok )
-				{
-					++problems;
-					what += std::string( " " ) + name;
-				}
-			};
 			expect( viewport[ 0 ] == 0 && viewport[ 1 ] == 0 && viewport[ 2 ] == 320 && viewport[ 3 ] == 180, "viewport" );
 			expect( array == static_cast< GLint >( hostArray ), "vertex-array" );
 			expect( buffer == static_cast< GLint >( hostBuffer ), "array-buffer" );
-			expect( program == 0, "program" );
-			expect( unit == GL_TEXTURE0, "active-unit" );
-			expect( fbo == static_cast< GLint >( rig.outputFBO ), "framebuffer" );
+			expect( prog == static_cast< GLint >( program ), "program" );
+			expect( unit == GL_TEXTURE3, "active-unit" );
+			expect( draw == static_cast< GLint >( rig.outputFBO ), "draw-framebuffer" );
+			expect( read == static_cast< GLint >( readFBO ), "read-framebuffer" );
+			expect( rb == static_cast< GLint >( renderbuffer ), "renderbuffer" );
 			expect( glIsEnabled( GL_BLEND ) && src == GL_SRC_ALPHA && dst == GL_ONE_MINUS_SRC_ALPHA, "blend" );
+			expect( eqRGB == GL_FUNC_REVERSE_SUBTRACT && eqA == GL_MAX, "blend-equation" );
 			expect( glIsEnabled( GL_SCISSOR_TEST ), "scissor" );
 			expect( clear[ 0 ] == 0.2f && clear[ 1 ] == 0.3f && clear[ 2 ] == 0.4f && clear[ 3 ] == 0.5f, "clear-colour" );
 			expect( mask[ 0 ] && mask[ 1 ] && mask[ 2 ] && mask[ 3 ], "colour-mask" );
-			expect( unpack == 4, "unpack-alignment" );
+			expect( unpack == 1 && pack == 2 && rowLength == 3, "pack/unpack" );
 			for( int u = 0; u < 8; ++u )
 			{
 				GLint bound = 0;
 				glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
 				glGetIntegerv( GL_TEXTURE_BINDING_2D, &bound );
-				expect( bound == 0, "texture-unit" );
+				expect( bound == static_cast< GLint >( hostTextures[ u ] ), "texture-units" );
 			}
 			glActiveTexture( GL_TEXTURE0 );
 		}
+		glUseProgram( 0 );
+		glPixelStorei( GL_UNPACK_ALIGNMENT, 4 );
+		glPixelStorei( GL_PACK_ALIGNMENT, 4 );
+		glPixelStorei( GL_UNPACK_ROW_LENGTH, 0 );
+		glBlendEquation( GL_FUNC_ADD );
 		glDisable( GL_SCISSOR_TEST );
 		glDisable( GL_BLEND );
+		//DeInitGL with the host's array bound, too.
+		glBindVertexArray( hostArray );
+		glBindBuffer( GL_ARRAY_BUFFER, hostBuffer );
+		rig.plugin.DeInitGL();
+		GLint deArray = 0, deBuffer = 0;
+		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &deArray );
+		glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &deBuffer );
+		expect( deArray == static_cast< GLint >( hostArray ) && deBuffer == static_cast< GLint >( hostBuffer ), "DeInitGL-vertex-array/buffer" );
+		//The rig's destructor calls DeInitGL again: it must be harmless.
+		for( int u = 7; u >= 0; --u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glBindTexture( GL_TEXTURE_2D, 0 );
+		}
+		glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		glBindRenderbuffer( GL_RENDERBUFFER, 0 );
 		glBindVertexArray( 0 );
 		glBindBuffer( GL_ARRAY_BUFFER, 0 );
 		glDeleteVertexArrays( 1, &hostArray );
 		glDeleteBuffers( 1, &hostBuffer );
-		Check( problems == 0, fmt( "%s, six frames, a Rescan, every backdrop, shimmer on and off: viewport, vertex array, array buffer, program, active unit, "
-		                           "framebuffer, blend, scissor, clear colour, colour mask, unpack alignment, eight texture units (%d wrong:%s)",
+		glDeleteTextures( 8, hostTextures );
+		glDeleteFramebuffers( 1, &readFBO );
+		glDeleteRenderbuffers( 1, &renderbuffer );
+		glDeleteProgram( program );
+		Check( problems == 0, fmt( "%s: InitGL and DeInitGL keep the host's vertex array and buffer; six frames, a Rescan, every backdrop, shimmer on and off "
+		                           "give back the viewport, vertex array, array buffer, program, active unit, draw and read framebuffers, renderbuffer, blend "
+		                           "and its equation, scissor, clear colour, colour mask, pack/unpack state, eight texture units (%d wrong:%s)",
 		                           over ? "SW Rubens Over" : "SW Rubens", problems, what.empty() ? " none" : what.c_str() ) );
 	}
+	return Verdict();
+}
+
+//===========================================================================
+// --repeat: Resolume draws each instant two or more times (preview, output,
+// thumbnails) with the same host time. Nothing may advance on a repeat.
+//===========================================================================
+int runRepeat( const Perturb& perturb )
+{
+	std::printf( "\n=== repeat: every frame drawn three times at the same host time is byte-for-byte the same picture, and the same flames, as each "
+	             "drawn once (the device feed and the host-FFT fallback, both plugins)\n" );
+	const Raster raster = kRasters.back();
+	for( bool over : { false, true } )
+		for( AudioSource source : { AudioSource::Track, AudioSource::HostFft } )
+		{
+			Rig once( over ), thrice( over );
+			if( !startRig( once, raster.w, raster.h, perturb ) || !startRig( thrice, raster.w, raster.h, perturb ) )
+				return 1;
+			thrice.repeat = 3;
+			for( Rig* r : { &once, &thrice } )
+			{
+				tubeDefaults( *r );
+				r->Set( PT_SHIMMER, 0.5f );
+				attachAudio( *r, source, nullptr );
+			}
+			int differ = 0, frames = 0;
+			double worstFlame = 0.0, lit = 0.0;
+			for( int f = 0; f < 90; ++f )
+			{
+				if( !once.Render( 1 ) || !thrice.Render( 1 ) )
+					return 1;
+				if( f % 15 != 14 )
+					continue;
+				++frames;
+				const Floats a = once.Output(), b = thrice.Output();
+				for( size_t i = 0; i < a.size() && i < b.size(); ++i )
+				{
+					differ += byteOf( a[ i ] ) != byteOf( b[ i ] );
+					lit = std::max( lit, static_cast< double >( a[ i ] ) );
+				}
+				const auto& la = once.plugin.LastFrame().lengths;
+				const auto& lb = thrice.plugin.LastFrame().lengths;
+				for( size_t i = 0; i < la.size() && i < lb.size(); ++i )
+					worstFlame = std::max( worstFlame, std::fabs( static_cast< double >( la[ i ] ) - lb[ i ] ) );
+			}
+			Check( differ == 0 && worstFlame == 0.0 && lit > 0.1,
+			       fmt( "%s, %s, 90 frames: %d bytes differ over %d frames read; flames differ by up to %.3g cm", over ? "Over" : "source",
+			            source == AudioSource::Track ? "the feed" : "host FFT", differ, frames, worstFlame * 100.0 ) );
+		}
+	return Verdict();
+}
+
+//===========================================================================
+// --stall: a second and a half of audio queued while nothing drew (a layer
+// switched back on, a stalled host) must not all go through the duct in one
+// frame on the GL thread.
+//===========================================================================
+int runStall( const Perturb& perturb )
+{
+	std::printf( "\n=== stall: after 1.5 s queued with no frame drawn, the next frame takes at most a quarter second of the tap (4000 samples), for the "
+	             "longest, finest tube\n" );
+	const Raster raster = kRasters.back();
+	Rig rig;
+	if( !startRig( rig, raster.w, raster.h, perturb ) )
+		return 1;
+	tubeDefaults( rig );
+	rig.Set( PT_LENGTH, 1.0f );
+	rig.Set( PT_PITCH, ParamFromPitch( 0.0188 ) );
+	rig.feeder.signal = musicAt;
+	if( !rig.Render( 30 ) )
+		return 1;
+	//1.5 s at the feed's rate, straight into earshot, then one frame.
+	std::vector< float > queued( static_cast< size_t >( 2 * kFeedRate * 3 / 2 ) );
+	for( size_t k = 0; k < queued.size() / 2; ++k )
+		queued[ 2 * k ] = queued[ 2 * k + 1 ] = static_cast< float >( 0.15 * musicAt( 0.5 + static_cast< double >( k ) / kFeedRate ) );
+	rig.plugin.AudioForTest().Feed( queued.data(), static_cast< int >( queued.size() / 2 ), kFeedRate, 2 );
+	rig.feeder.signal = nullptr;
+	const auto start = std::chrono::steady_clock::now();
+	if( !rig.Render( 1 ) )
+		return 1;
+	glFinish();
+	const double ms = std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now() - start ).count();
+	const int took  = rig.plugin.LastFrame().tapSamples;
+	Check( took > 0 && took <= tube::kTapRate / 4,
+	       fmt( "%d holes: the frame after the stall took %d tap samples (bound %d) in %.1f ms", rig.plugin.LastFrame().holes, took, tube::kTapRate / 4, ms ) );
+	return Verdict();
+}
+
+//===========================================================================
+// --govern: the resolution governor. On a GPU it must never change the
+// picture past its first-in-process probe; on a software renderer it must
+// bound the worst frame (Apple's took 5 s a frame at 720p with Shimmer).
+//===========================================================================
+int runGovern( const Perturb& perturb )
+{
+	if( !g_software )
+	{
+		std::printf( "\n=== govern (GPU): after the first-in-process probe the governor renders at full resolution, byte-for-byte the governor-off picture\n" );
+		for( bool over : { false, true } )
+		{
+			RubensPlugin::ResetCostEstimateForTest();
+			Rig on( over ), off( over );
+			if( !startRig( on, 1280, 720, perturb ) || !startRig( off, 1280, 720, perturb ) )
+				return 1;
+			on.plugin.SetGovernorForTest( true );
+			off.plugin.SetGovernorForTest( false );
+			int firstDivisor = 0, lateWorst = 1, lastCoarse = -1;
+			for( Rig* r : { &on, &off } )
+			{
+				tubeDefaults( *r );
+				r->Set( PT_SHIMMER, 1.0f );
+				r->feeder.signal = musicAt;
+			}
+			for( int f = 0; f < 60; ++f )
+			{
+				if( !on.Render( 1 ) || !off.Render( 1 ) )
+					return 1;
+				if( f == 0 )
+					firstDivisor = on.plugin.DivisorForTest();
+				if( on.plugin.DivisorForTest() > 1 )
+					lastCoarse = f;
+				if( f >= 30 )
+					lateWorst = std::max( lateWorst, on.plugin.DivisorForTest() );
+			}
+			const Floats a = on.Output(), b = off.Output();
+			int differ = 0;
+			for( size_t i = 0; i < a.size() && i < b.size(); ++i )
+				differ += byteOf( a[ i ] ) != byteOf( b[ i ] );
+			Check( lateWorst == 1 && differ == 0,
+			       fmt( "%s, 1280x720, Shimmer 1: first draw at 1/%d (the probe), the last below full resolution frame %d (the GPU's timestamps "
+			            "arrive when it gets to them), frames 30-59 at worst 1/%d; frame 59 differs from the governor-off picture in %d bytes; %.2f ms per "
+			            "megapixel measured",
+			            over ? "Over" : "source", firstDivisor, lastCoarse, lateWorst, differ, RubensPlugin::CostEstimateForTest() ) );
+		}
+		return Verdict();
+	}
+	std::printf( "\n=== govern (software): the worst frame after the first (the shaders' compile) is bounded, at 640x360 and 1920x1080, Shimmer 1\n" );
+	for( const Raster size : { Raster { 640, 360 }, Raster { 1920, 1080 } } )
+		for( bool over : { false, true } )
+		{
+			RubensPlugin::ResetCostEstimateForTest();
+			Rig rig( over );
+			if( !startRig( rig, size.w, size.h, perturb ) )
+				return 1;
+			rig.plugin.SetGovernorForTest( true );
+			tubeDefaults( rig );
+			rig.Set( PT_SHIMMER, 1.0f );
+			rig.feeder.signal = musicAt;
+			double worst = 0.0, lit = 0.0;
+			for( int f = 0; f < 6; ++f )
+			{
+				const auto start = std::chrono::steady_clock::now();
+				if( !rig.Render( 1 ) )
+					return 1;
+				glFinish();
+				const double ms = std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now() - start ).count();
+				if( f > 0 )
+					worst = std::max( worst, ms );
+			}
+			for( float v : rig.Output() )
+				lit = std::max( lit, static_cast< double >( v ) );
+			Check( worst < 400.0 && lit > 0.1,
+			       fmt( "%s %dx%d: worst frame after the first %.0f ms (bound 400; the harness's own full-raster clear and readback included), at 1/%d", over ? "Over" : "source",
+			            size.w, size.h, worst, rig.plugin.DivisorForTest() ) );
+		}
+	return Verdict();
+}
+
+//===========================================================================
+// --construct (no GL): Arena 7.29 deletes the SDK's prototype mid-
+// instantiateGL if a constructor is slow, and its scan constructs instances it
+// never renders. The FIRST constructor in a process included: run it alone.
+//===========================================================================
+std::atomic< int > g_enumerations { 0 };
+
+class CountingBackend final : public earshot::testing::CaptureBackend
+{
+public:
+	earshot::testing::OpenResult open( const char*, earshot::testing::AudioSink&, char*, char* error ) noexcept override
+	{
+		std::snprintf( error, 128, "counting backend: opens nothing" );
+		return earshot::testing::OpenResult::NotConnected;
+	}
+	void close() noexcept override {}
+	std::vector< earshot::DeviceInfo > enumerate() noexcept override
+	{
+		++g_enumerations;
+		return { { "Counted Mic", 2, false } };
+	}
+};
+
+std::unique_ptr< earshot::testing::CaptureBackend > countingBackend()
+{
+	return std::make_unique< CountingBackend >();
+}
+
+int runConstruct( const Perturb& )
+{
+	std::printf( "\n=== construct: the first constructor in the process, and every one after, under 1 ms; none lists audio devices or touches the disk\n" );
+	char base[] = "/tmp/rubens-construct-XXXXXX";
+	if( mkdtemp( base ) == nullptr )
+		return 1;
+	const std::string logDir = std::string( base ) + "/logs";
+	setenv( "RUBENS_LOG_DIR", logDir.c_str(), 1 );
+	auto timed = []( bool over ) {
+		const auto start = std::chrono::steady_clock::now();
+		{
+			RubensPlugin plugin( over );
+		}
+		return std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now() - start ).count();
+	};
+	//Construction and destruction both: Arena's scan does both on its main thread.
+	const double firstSource = timed( false ), firstOver = timed( true );
+	double worst = 0.0;
+	for( int i = 0; i < 20; ++i )
+		worst = std::max( worst, timed( i & 1 ) );
+	AudioInput::SetBackendFactoryForTest( countingBackend );
+	g_enumerations = 0;
+	{
+		RubensPlugin a( false ), b( true );
+	}
+	const int listed = g_enumerations.load();
+	AudioInput::SetBackendFactoryForTest( nullptr );
+	struct stat info {};
+	const bool touched = stat( logDir.c_str(), &info ) == 0;
+	rmdir( logDir.c_str() );
+	//The log folder, made when InitGL first logs: nested, through a quote
+	//(a shell's mkdir -p '...' broke on one in $HOME).
+	const std::string quoted = std::string( base ) + "/it's here/logs";
+	setenv( "RUBENS_LOG_DIR", quoted.c_str(), 1 );
+	diag::init();
+	diag::info( "rutest --construct" );
+	const std::string logFile = diag::logPath();
+	const bool made           = stat( logFile.c_str(), &info ) == 0;
+	unlink( logFile.c_str() );
+	rmdir( quoted.c_str() );
+	rmdir( ( std::string( base ) + "/it's here" ).c_str() );
+	rmdir( base );
+	Check( firstSource < 1.0 && firstOver < 1.0 && worst < 1.0,
+	       fmt( "the first SW Rubens %.3f ms, the first SW Rubens Over %.3f ms, the worst of 20 more %.3f ms (with destruction; bound 1 ms)", firstSource,
+	            firstOver, worst ) );
+	Check( listed == 0, fmt( "two constructors listed the audio devices %d time%s (a CoreAudio enumeration each, in Arena)", listed, listed == 1 ? "" : "s" ) );
+	Check( !touched, fmt( "the log folder %s: %s", logDir.c_str(), touched ? "CREATED by a constructor" : "not created" ) );
+	Check( made, fmt( "diag::init made the nested folder through a quote and wrote %s: %s", logFile.c_str(), made ? "yes" : "NO" ) );
 	return Verdict();
 }
 
@@ -1986,11 +2323,12 @@ struct CheckEntry
 const std::vector< CheckEntry >& checks()
 {
 	static const std::vector< CheckEntry > list = {
+		{ "construct", runConstruct, true },
 		{ "resonance", runResonance, true }, { "orifice", runOrifice, true },   { "offres", runOffres, true },         { "crossover", runCrossover, false },
 		{ "spacing", runSpacing, false },    { "rates", runRates, false },         { "fallback", runFallback, false },    { "arenafft", runArenaFft, false },
 		{ "device", runDevice, false },
 		{ "alpha", runAlpha, false },        { "refraction", runRefraction, false }, { "clock", runClock, false },     { "resize", runResize, false },
-		{ "state", runState, false },        { "names", runNames, true },       { "cues", runCues, true },
+		{ "state", runState, false },        { "repeat", runRepeat, false },    { "govern", runGovern, false },    { "stall", runStall, false },    { "names", runNames, true },       { "cues", runCues, true },
 	};
 	return list;
 }

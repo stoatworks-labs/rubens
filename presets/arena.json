@@ -1,0 +1,143 @@
+{
+  "SW Rubens": {
+    "kind": "source",
+    "uid": "RU01",
+    "keep": [
+      "Audio Input",
+      "Channel",
+      "FFT Law",
+      "Audio",
+      "Volume",
+      "Field Width",
+      "Tube Height"
+    ],
+    "presets": [
+      {
+        "name": "Textbook Dips",
+        "params": {
+          "Length": 0.4096,
+          "Hole Pitch": 0.3,
+          "Hole Size": 0.5907,
+          "Gas": 0.66667,
+          "Flame": 0.8808,
+          "Shimmer": 0.5,
+          "Distance": 0.2,
+          "Exposure": 0.5,
+          "Backdrop": "Grid"
+        }
+      },
+      {
+        "name": "Stiff Jets on Black",
+        "params": {
+          "Length": 0.4096,
+          "Hole Pitch": 0.3,
+          "Hole Size": 0.5907,
+          "Gas": 0.66667,
+          "Flame": 0.8808,
+          "Shimmer": 0.3,
+          "Distance": 0.2,
+          "Exposure": 0.5,
+          "Backdrop": "Black"
+        }
+      },
+      {
+        "name": "Long Tube",
+        "params": {
+          "Length": 1.0,
+          "Hole Pitch": 0.22,
+          "Hole Size": 0.5907,
+          "Gas": 0.49237,
+          "Flame": 0.7306,
+          "Shimmer": 0.5,
+          "Distance": 0.2,
+          "Exposure": 0.5,
+          "Backdrop": "Grid"
+        }
+      },
+      {
+        "name": "Schlieren Dots",
+        "params": {
+          "Length": 0.4096,
+          "Hole Pitch": 0.3,
+          "Hole Size": 0.5907,
+          "Gas": 0.66667,
+          "Flame": 0.8808,
+          "Shimmer": 1.0,
+          "Distance": 0.5,
+          "Exposure": 0.5,
+          "Backdrop": "Dots"
+        }
+      },
+      {
+        "name": "Small Holes Low Flames",
+        "params": {
+          "Length": 0.4096,
+          "Hole Pitch": 0.3,
+          "Hole Size": 0.2693,
+          "Gas": 0.66667,
+          "Flame": 0.4732,
+          "Shimmer": 0.5,
+          "Distance": 0.2,
+          "Exposure": 0.5625,
+          "Backdrop": "Black"
+        }
+      }
+    ]
+  },
+  "SW Rubens Over": {
+    "kind": "effect",
+    "uid": "RU02",
+    "keep": [
+      "Audio Input",
+      "Channel",
+      "FFT Law",
+      "Audio",
+      "Volume",
+      "Field Width",
+      "Tube Height",
+      "Mix",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Heat Haze",
+        "params": {
+          "Length": 0.4096,
+          "Hole Pitch": 0.3,
+          "Hole Size": 0.5907,
+          "Gas": 0.66667,
+          "Flame": 0.8808,
+          "Shimmer": 0.8,
+          "Distance": 0.6667,
+          "Exposure": 0.5
+        }
+      },
+      {
+        "name": "Long Tube Curtain",
+        "params": {
+          "Length": 1.0,
+          "Hole Pitch": 0.22,
+          "Hole Size": 0.5907,
+          "Gas": 0.49237,
+          "Flame": 0.7306,
+          "Shimmer": 0.5,
+          "Distance": 0.3333,
+          "Exposure": 0.5
+        }
+      },
+      {
+        "name": "Gentle Glow",
+        "params": {
+          "Length": 0.4096,
+          "Hole Pitch": 0.3,
+          "Hole Size": 0.5907,
+          "Gas": 0.66667,
+          "Flame": 0.4732,
+          "Shimmer": 0.2,
+          "Distance": 0.1,
+          "Exposure": 0.375
+        }
+      }
+    ]
+  }
+}

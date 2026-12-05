@@ -177,8 +177,12 @@ step "Checks (this Mac's GPU, 1280x720 and 320x180)"
 # run at both rasters themselves; rates, fallback, arenafft, device, clock,
 # resize and state measure the duct, the audio or the GL state, not the
 # picture, and run at 320x180. resonance, orifice, offres, names and cues need
-# no GL context.
-CHECKS="resonance orifice offres crossover spacing rates fallback arenafft device alpha refraction clock resize state names cues"
+# no GL context. construct (first in its own process: the first constructor
+# is the one that crashed eidophone's Arena) times the constructors and checks
+# they list no devices and touch no disk; repeat draws every instant three
+# times as Resolume does; govern checks the resolution governor leaves a GPU's
+# picture alone; stall bounds the duct's work in the frame after a backlog.
+CHECKS="construct resonance orifice offres crossover spacing rates fallback arenafft device alpha refraction clock resize state repeat govern stall names cues"
 for check in $CHECKS; do
 	if out=$( "$RUTEST" --$check 2>&1 ); then
 		printf '   ok   rutest --%s: %s checks\n' "$check" "$( printf '%s\n' "$out" | grep -c '^  ok' )"
@@ -197,8 +201,9 @@ step "Software renderer (Apple's, at 320x180)"
 # read where the displacement says), the clock and the flame spacing. About a
 # minute. crossover (two minutes) and rates passed there on 2026-11-16 and run
 # on the GPU above; device's 100 ms frame bound is a GPU number (a software
-# frame alone took 113 ms during the slow open).
-SOFTWARE="state alpha refraction clock spacing"
+# frame alone took 113 ms during the slow open). govern here is the governor's
+# reason to exist: without it a 1080p frame took 13.8 s on this renderer.
+SOFTWARE="state alpha refraction clock spacing govern"
 for check in $SOFTWARE; do
 	if out=$( RUTEST_RENDERER=software "$RUTEST" --$check --size 320x180 2>&1 ); then
 		printf '   ok   rutest --%s (software): %s checks\n' "$check" "$( printf '%s\n' "$out" | grep -c '^  ok' )"
@@ -261,6 +266,16 @@ for flavour in "" "--over"; do
 	set -e
 	[[ "$s1" -eq 1 && "$s2" -eq 1 ]] || fail "$label: a closed stdout gave exit $s1 (--pipe), $s2 (--film), not 1"
 	echo "ok   $label: 2.5 frames in, exactly 2 out (--wav); --film 3 is 3; a bad cue and a bad option refused (exit 2); | head -c 1 exits 1, not 141"
+	# Resolume draws each instant two or more times at the same host time:
+	# every frame drawn three times must be byte for byte every frame drawn
+	# once, on the host-FFT fallback (whose band levels a repeat used to zero)
+	# and on the feed.
+	for audio in "--host-fft" "--wav $wav"; do
+		"$RUTEST" $flavour --film 40 --size 64x36 $audio > "$out" 2>/dev/null || fail "$label: --film 40 $audio"
+		"$RUTEST" $flavour --film 40 --size 64x36 $audio --repeat 3 > "$raw" 2>/dev/null || fail "$label: --film 40 $audio --repeat 3"
+		cmp -s "$out" "$raw" || fail "$label ($audio): 40 frames drawn three times each differ from drawn once"
+	done
+	echo "ok   $label: 40 frames drawn three times at the same host time are byte for byte the frames drawn once (host FFT, and the WAV fed)"
 done
 rm -f "$raw" "$cues" "$out" "$wav"
 
@@ -288,6 +303,22 @@ step "Dead controls"
 #---------------------------------------------------------------------------
 # The only thing that catches a uniform whose name does not match the C++.
 python3 tools/sweep.py --build "$BUILD" || fail "a dead control"
+
+#---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+#---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	printf '   ok   presets/arena/**.xml agrees with presets/arena.json\n'
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
+fi
 
 #---------------------------------------------------------------------------
 step "Cost"

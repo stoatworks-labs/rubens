@@ -104,6 +104,21 @@ public:
 	{
 		ignoreHostRate = on;
 	}
+	/// The governor (on in a shipped instance): the harness's picture checks
+	/// turn it off so a slow renderer still draws them at full resolution.
+	void SetGovernorForTest( bool on )
+	{
+		governorOn = on;
+	}
+	/// The divisor the last draw rendered at (1: full resolution).
+	int DivisorForTest() const
+	{
+		return divisor;
+	}
+	/// The process's estimate of the passes' cost, ms per megapixel (< 0: none
+	/// yet); the harness resets it between cases.
+	static double CostEstimateForTest();
+	static void ResetCostEstimateForTest();
 	const FrameData& LastFrame() const
 	{
 		return frame;
@@ -138,7 +153,10 @@ private:
 	void UpdateTube( double dt );
 	void uploadHoles();
 	void drawPlume( int width, int height );
-	void drawComposite( const FFGLTextureStruct* input, const GLint* hostViewport, GLuint hostFBO, int width, int height );
+	void drawComposite( const FFGLTextureStruct* input, const GLint* targetViewport, GLuint targetFBO, int width, int height, bool coarse );
+	void publishMenu();
+	int chooseDivisor( int width, int height );
+	void readTimer();
 	void geometryUniforms( const ffglex::FFGLShader& shader, int width, int height );
 	void lampColour( float rgb[ 3 ] ) const;
 
@@ -156,6 +174,19 @@ private:
 	ffglex::FFGLShader plumeShader, compositeShader;
 	ffglex::FFGLScreenQuad quad;
 	PassBuffer plume;///< R32F, P in micrometres
+	PassBuffer coarseOut;///< RGBA8: the composite when the governor renders below full resolution
+
+	//The governor: GPU timestamps around the passes, read back only once the
+	//GPU says they are ready (never waited for). A renderer too slow for the
+	//full raster (a software one: Apple's took 5 s a frame at 720p) draws at
+	//a divisor and is scaled up; a GPU never comes near the limit.
+	bool governorOn = true;
+	bool timerUsable = false;///< GPU timestamps (any GPU, Mesa's llvmpipe)
+	bool wallTimer   = false;///< none (Apple's software renderer): the passes' wall time, flushed
+	GLuint timers[ 2 ] = { 0, 0 };
+	bool timerPending  = false;
+	int timerPixels    = 0;
+	int divisor        = 1;
 	GLuint holeTexture = 0;
 	int holeTextureWidth = 0;
 
@@ -176,6 +207,10 @@ private:
 	double lastWallTime = -1.0;
 	int secondsVotes = 0, millisVotes = 0, clockFrames = 0;
 	bool settledJump = false;
+	//The repeat guard (the fleet's): a draw whose host time has not moved is
+	//Resolume drawing the same instant again (preview, output, thumbnails).
+	double guardTime = -1.0;
+	int repeatRun    = 0;
 
 	bool rescanHeld = false;
 	int hooks       = 0;

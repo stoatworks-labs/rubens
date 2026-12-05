@@ -1,0 +1,208 @@
+{
+  "SW Rubens": {
+    "uid": "RU01",
+    "kind": "source",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Audio Input",
+        "type": "kept"
+      },
+      {
+        "name": "Channel",
+        "type": "kept"
+      },
+      {
+        "name": "FFT Law",
+        "type": "kept"
+      },
+      {
+        "name": "Volume",
+        "type": "kept"
+      },
+      {
+        "name": "Audio",
+        "type": "kept"
+      },
+      {
+        "name": "Length",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.40959998965263367
+      },
+      {
+        "name": "Hole Pitch",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.30000001192092896
+      },
+      {
+        "name": "Hole Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5906801819801331
+      },
+      {
+        "name": "Gas",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.1590404212474823
+      },
+      {
+        "name": "Flame",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.8807875514030457
+      },
+      {
+        "name": "Shimmer",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Distance",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.20000000298023224
+      },
+      {
+        "name": "Field Width",
+        "type": "kept"
+      },
+      {
+        "name": "Tube Height",
+        "type": "kept"
+      },
+      {
+        "name": "Exposure",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Backdrop",
+        "type": "choice",
+        "options": [
+          "Black",
+          "Grid",
+          "Dots"
+        ],
+        "default": "Grid",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 1.0
+      }
+    ]
+  },
+  "SW Rubens Over": {
+    "uid": "RU02",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Audio Input",
+        "type": "kept"
+      },
+      {
+        "name": "Channel",
+        "type": "kept"
+      },
+      {
+        "name": "FFT Law",
+        "type": "kept"
+      },
+      {
+        "name": "Volume",
+        "type": "kept"
+      },
+      {
+        "name": "Audio",
+        "type": "kept"
+      },
+      {
+        "name": "Length",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.40959998965263367
+      },
+      {
+        "name": "Hole Pitch",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.30000001192092896
+      },
+      {
+        "name": "Hole Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5906801819801331
+      },
+      {
+        "name": "Gas",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.1590404212474823
+      },
+      {
+        "name": "Flame",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.8807875514030457
+      },
+      {
+        "name": "Shimmer",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Distance",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.20000000298023224
+      },
+      {
+        "name": "Field Width",
+        "type": "kept"
+      },
+      {
+        "name": "Tube Height",
+        "type": "kept"
+      },
+      {
+        "name": "Exposure",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      }
+    ]
+  }
+}

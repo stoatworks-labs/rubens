@@ -1,5 +1,7 @@
 #include "Rubens.h"
 
+#include "ArenaPresets.h"
+
 #include "Diag.h"
 #include "GLState.h"
 
@@ -25,6 +27,22 @@ constexpr int kClockVotes = 4;
 constexpr double kMaxFrameDelta = 0.25;
 /// Resolume's FFT buffer.
 constexpr int kBins = 64;
+/// The repeat guard (the fleet's numbers): host time moving less than this is
+/// the same instant drawn again; more than kMaxRepeats in a row is a stopped
+/// clock, and every call counts again.
+constexpr double kRepeatSeconds = 0.0005;
+constexpr int kMaxRepeats       = 8;
+/// The governor. Full resolution unless the passes would take longer than
+/// kGovernTriggerMs at it; then the smallest power-of-two divisor that brings
+/// them under kGovernBudgetMs. The first draw in a process, with no estimate
+/// yet, is rendered at kProbeDivisor so it is bounded too.
+constexpr double kGovernTriggerMs = 40.0;
+constexpr double kGovernBudgetMs  = 20.0;
+constexpr int kProbeDivisor       = 8;
+constexpr int kMaxDivisor         = 32;
+constexpr int kMinCoarseWidth     = 32;
+/// ms per megapixel, < 0 until measured: one per process (one GL context).
+std::atomic< double > g_costPerMegapixel { -1.0 };
 
 double wallSeconds()
 {
@@ -59,6 +77,18 @@ double positiveMod( double x, double period )
 static_assert( PT_COUNT - PT_ABOUT_TEXT == stoatworks::about::kParamCount, "the About run no longer matches StoatworksAbout.h" );
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+[[maybe_unused]] void presetLog( const std::string& message )
+{
+	rubens::diag::init();
+	rubens::diag::info( message );
+}
+} // namespace
+
 RubensPlugin::RubensPlugin( bool effect ) :
 	isEffect( effect ),
 	hostOrder( HostOrder( effect ) )
@@ -125,6 +155,12 @@ RubensPlugin::RubensPlugin( bool effect ) :
 	}
 	for( FFUInt32 i = aboutHost; i < hostOrder.size(); ++i )
 		SetParamGroup( i, "About" );
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+#if !defined( __EMSCRIPTEN__ )
+	stoatworks::arena_presets::installBundled( &presetLog );
+#endif
 }
 
 //---------------------------------------------------------------------------
@@ -153,9 +189,35 @@ void RubensPlugin::uniform( const FFGLShader& shader, const char* name, float a,
 }
 
 //---------------------------------------------------------------------------
+double RubensPlugin::CostEstimateForTest()
+{
+	return g_costPerMegapixel.load();
+}
+void RubensPlugin::ResetCostEstimateForTest()
+{
+	g_costPerMegapixel.store( -1.0 );
+}
+
+void RubensPlugin::publishMenu()
+{
+	const auto& slots       = audio.Slots();
+	const unsigned int menu = static_cast< unsigned int >( idToHost[ PT_INPUT ] );
+	for( int i = 0; i < kInputSlots; ++i )
+		SetParamElementInfo( menu, static_cast< unsigned int >( i ), slots[ static_cast< size_t >( i ) ].label.c_str(),
+		                     slots[ static_cast< size_t >( i ) ].value );
+	RaiseParamEvent( menu, FF_EVENT_FLAG_ELEMENTS );
+}
+
 FFResult RubensPlugin::InitGL( const FFGLViewportStruct* vp )
 {
+	//Compiling through ffglex and building the quad leave the host's vertex
+	//array, array buffer and program at 0; put back whatever it had.
+	ScopedGLState restore;
 	diag::init();
+	//The one-time work no constructor may do: the device list (once per
+	//process) and the fallback's gains.
+	if( audio.Prepare() )
+		publishMenu();
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) + ( isEffect ? " (Over)" : " (source)" ) );
 
@@ -189,6 +251,18 @@ FFResult RubensPlugin::InitGL( const FFGLViewportStruct* vp )
 		DeInitGL();
 		return FF_FAIL;
 	}
+	//GPU timestamps are core desktop GL (3.3); an ES context (WebGL2, the
+	//browser demo) has none and would flag the question itself as an error.
+	GLint bits = 0;
+	const std::string version = glStringOrUnknown( GL_VERSION );
+	if( version.find( "OpenGL ES" ) == std::string::npos && version.find( "WebGL" ) == std::string::npos )
+		glGetQueryiv( GL_TIMESTAMP, GL_QUERY_COUNTER_BITS, &bits );
+	timerUsable = bits > 0;
+	wallTimer   = !timerUsable;
+	if( timerUsable )
+		glGenQueries( 2, timers );
+	else
+		diag::info( "no GPU timestamps on this renderer (a software one): the governor times the passes' wall time instead" );
 	diag::info( "initialised" );
 	return CFFGLPlugin::InitGL( vp );
 }
@@ -391,10 +465,12 @@ void RubensPlugin::lampColour( float rgb[ 3 ] ) const
 	rgb[ 2 ] = b;
 }
 
-void RubensPlugin::drawComposite( const FFGLTextureStruct* input, const GLint* hostViewport, GLuint hostFBO, int width, int height )
+void RubensPlugin::drawComposite( const FFGLTextureStruct* input, const GLint* hostViewport, GLuint hostFBO, int width, int height, bool coarse )
 {
 	glBindFramebuffer( GL_FRAMEBUFFER, hostFBO );
 	glViewport( hostViewport[ 0 ], hostViewport[ 1 ], hostViewport[ 2 ], hostViewport[ 3 ] );
+	if( coarse )
+		discardTarget();
 	glUseProgram( compositeShader.GetGLID() );
 	bindUnit( 0, plume.TextureID() );
 	//Always a real texture on the clip's unit, even in the source: a sampler
@@ -414,6 +490,7 @@ void RubensPlugin::drawComposite( const FFGLTextureStruct* input, const GLint* h
 	else
 		uniform( compositeShader, "MaxUV", 1.0f, 1.0f );
 	uniform( compositeShader, "IsOver", isEffect ? 1 : 0 );
+	uniform( compositeShader, "Coarse", coarse ? 1 : 0 );
 	uniform( compositeShader, "MixAmount", isEffect ? std::clamp( params[ PT_MIX ], 0.0f, 1.0f ) : 1.0f );
 	uniform( compositeShader, "Gain", static_cast< float >( std::pow( 2.0, ExposureFromParam( params[ PT_EXPOSURE ] ) ) ) );
 	uniform( compositeShader, "Distance", static_cast< float >( frame.distance ) );
@@ -430,6 +507,45 @@ void RubensPlugin::drawComposite( const FFGLTextureStruct* input, const GLint* h
 }
 
 //---------------------------------------------------------------------------
+void RubensPlugin::readTimer()
+{
+	if( !timerPending )
+		return;
+	GLint ready = 0;
+	glGetQueryObjectiv( timers[ 1 ], GL_QUERY_RESULT_AVAILABLE, &ready );
+	if( !ready )
+		return;
+	GLuint64 start = 0, end = 0;
+	glGetQueryObjectui64v( timers[ 0 ], GL_QUERY_RESULT, &start );
+	glGetQueryObjectui64v( timers[ 1 ], GL_QUERY_RESULT, &end );
+	timerPending = false;
+	if( end <= start || timerPixels <= 0 )
+		return;
+	const double cost = static_cast< double >( end - start ) * 1e-6 / ( timerPixels * 1e-6 );
+	const double was  = g_costPerMegapixel.load();
+	g_costPerMegapixel.store( was < 0.0 ? cost : 0.5 * ( was + cost ) );
+}
+
+int RubensPlugin::chooseDivisor( int width, int height )
+{
+	//Mix 0 passes the clip through bit for bit, which only full resolution can.
+	if( !governorOn || !( timerUsable || wallTimer ) || ( isEffect && params[ PT_MIX ] <= 0.0f ) )
+		return 1;
+	const double cost = g_costPerMegapixel.load();
+	int d             = 1;
+	if( cost < 0.0 )
+		d = kProbeDivisor;
+	else
+	{
+		const double megapixels = width * 1e-6 * height;
+		while( d < kMaxDivisor && cost * megapixels / ( d * d ) > ( d == 1 ? kGovernTriggerMs : kGovernBudgetMs ) )
+			d *= 2;
+	}
+	while( d > 1 && width / d < kMinCoarseWidth )
+		d /= 2;
+	return d;
+}
+
 FFResult RubensPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 {
 	if( pgl == nullptr )
@@ -453,47 +569,125 @@ FFResult RubensPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 		return FF_FAIL;
 
 	//---------------------------------------------------------------------
-	// Time, the music, the tube.
+	// The repeat guard: the same instant drawn again changes nothing.
 	//---------------------------------------------------------------------
-	UpdateClock();
-	if( settledJump )
+	bool repeat = false;
+	if( hostTime >= 0.0 && guardTime >= 0.0 )
 	{
-		lastNow     = -1.0;
-		settledJump = false;
+		const double moved = ( hostTime - guardTime ) * ( clockScale != 0.0 ? clockScale : 1.0 );
+		if( moved >= 0.0 && moved < kRepeatSeconds )
+		{
+			if( ++repeatRun <= kMaxRepeats )
+				repeat = true;
+			else
+				repeatRun = 0;//a stopped clock: count every call again
+		}
+		else
+			repeatRun = 0;
 	}
-	const double dt = lastNow >= 0.0 ? std::clamp( now - lastNow, 0.0, kMaxFrameDelta ) : 0.0;
-	lastNow         = now;
-	UpdateTube( dt );
+	if( !repeat )
+		guardTime = hostTime;
+
+	if( !repeat )
+	{
+		//-----------------------------------------------------------------
+		// Time, the music, the tube.
+		//-----------------------------------------------------------------
+		UpdateClock();
+		if( settledJump )
+		{
+			lastNow     = -1.0;
+			settledJump = false;
+		}
+		const double dt = lastNow >= 0.0 ? std::clamp( now - lastNow, 0.0, kMaxFrameDelta ) : 0.0;
+		lastNow         = now;
+		UpdateTube( dt );
+
+		//The shimmer's lattice offsets, reduced in double: its clock is the sum
+		//of frame deltas, never the host's raw clock.
+		shimmerTime += dt;
+		shimmerOffset[ 0 ] = 0.0;
+		shimmerOffset[ 1 ] = positiveMod( -kShimmerRise * shimmerTime / kShimmerCell, kLatticePeriod );
+		shimmerOffset[ 2 ] = positiveMod( shimmerTime / kShimmerEvolve, kLatticePeriod );
+	}
 
 	frame.field    = FieldFromParam( params[ PT_FIELD ] );
 	frame.tubeY    = TubeHeightFromParam( params[ PT_TUBE_HEIGHT ] ) * frame.field * height / width;
 	frame.distance = DistanceFromParam( params[ PT_DISTANCE ] );
 
-	//The shimmer's lattice offsets, reduced in double: its clock is the sum
-	//of frame deltas, never the host's raw clock.
-	shimmerTime += dt;
-	shimmerOffset[ 0 ] = 0.0;
-	shimmerOffset[ 1 ] = positiveMod( -kShimmerRise * shimmerTime / kShimmerCell, kLatticePeriod );
-	shimmerOffset[ 2 ] = positiveMod( shimmerTime / kShimmerEvolve, kLatticePeriod );
-
 	//---------------------------------------------------------------------
-	// The buffers, allocated before anything is bound.
+	// The governor's resolution, and the buffers, allocated before anything
+	// is bound.
 	//---------------------------------------------------------------------
-	if( !plume.Ensure( width, height, GL_R32F, PassBuffer::Sampling::Nearest ) )
+	readTimer();
+	const int d = chooseDivisor( width, height );
+	if( d != divisor )
+		diag::info( "governor: rendering at 1/" + std::to_string( d ) + " of " + std::to_string( width ) + "x" + std::to_string( height ) + " (was 1/"
+		            + std::to_string( divisor ) + "; " + std::to_string( g_costPerMegapixel.load() ) + " ms per megapixel)" );
+	divisor          = d;
+	const bool coarse = d > 1;
+	const int w       = coarse ? std::max( 1, ( width + d - 1 ) / d ) : width;
+	const int h       = coarse ? std::max( 1, ( height + d - 1 ) / d ) : height;
+	if( !plume.Ensure( w, h, GL_R32F, PassBuffer::Sampling::Nearest ) )
 	{
 		diag::error( "could not allocate the plume buffer" );
 		return FF_FAIL;
 	}
-	uploadHoles();
-	drawPlume( width, height );
-	drawComposite( input, hostViewport, pgl->HostFBO, width, height );
+	if( coarse && !coarseOut.Ensure( w, h, GL_RGBA8, PassBuffer::Sampling::Linear ) )
+	{
+		diag::error( "could not allocate the governor's buffer" );
+		return FF_FAIL;
+	}
+	if( !repeat || holeTextureWidth == 0 )
+		uploadHoles();
+
+	const bool timing = timerUsable && governorOn && !timerPending;
+	if( timing )
+		glQueryCounter( timers[ 0 ], GL_TIMESTAMP );
+	const bool walling = wallTimer && governorOn;
+	const double wallStartMs = walling ? wallSeconds() * 1000.0 : 0.0;
+	drawPlume( w, h );
+	if( coarse )
+	{
+		const GLint target[ 4 ] = { 0, 0, w, h };
+		drawComposite( input, target, coarseOut.GetGLID(), w, h, true );
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, coarseOut.GetGLID() );
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, pgl->HostFBO );
+		glBlitFramebuffer( 0, 0, w, h, hostViewport[ 0 ], hostViewport[ 1 ], hostViewport[ 0 ] + hostViewport[ 2 ], hostViewport[ 1 ] + hostViewport[ 3 ],
+		                   GL_COLOR_BUFFER_BIT, GL_LINEAR );
+	}
+	else
+		drawComposite( input, hostViewport, pgl->HostFBO, width, height, false );
+	if( timing )
+	{
+		glQueryCounter( timers[ 1 ], GL_TIMESTAMP );
+		timerPending = true;
+		timerPixels  = w * h;
+	}
+	if( walling )
+	{
+		//A software renderer draws on the CPU, inside these calls or at the
+		//flush: its wall time is the cost.
+		glFlush();
+		const double cost = ( wallSeconds() * 1000.0 - wallStartMs ) / ( w * 1e-6 * h );
+		const double was  = g_costPerMegapixel.load();
+		g_costPerMegapixel.store( was < 0.0 ? cost : 0.5 * ( was + cost ) );
+	}
 	return FF_SUCCESS;
 }
 
 //---------------------------------------------------------------------------
 FFResult RubensPlugin::DeInitGL()
 {
+	ScopedGLState restore;
 	uniformCache.clear();
+	if( timers[ 0 ] != 0 )
+		glDeleteQueries( 2, timers );
+	timers[ 0 ] = timers[ 1 ] = 0;
+	timerPending = false;
+	timerUsable  = false;
+	wallTimer    = false;
+	coarseOut.Destroy();
 	plumeShader.FreeGLResources();
 	compositeShader.FreeGLResources();
 	quad.Release();
@@ -559,12 +753,7 @@ FFResult RubensPlugin::SetFloatParameter( unsigned int index, float value )
 		if( down && !rescanHeld )
 		{
 			audio.Refresh();
-			const auto& slots = audio.Slots();
-			const unsigned int menu = static_cast< unsigned int >( idToHost[ PT_INPUT ] );
-			for( int i = 0; i < kInputSlots; ++i )
-				SetParamElementInfo( menu, static_cast< unsigned int >( i ), slots[ static_cast< size_t >( i ) ].label.c_str(),
-				                     slots[ static_cast< size_t >( i ) ].value );
-			RaiseParamEvent( menu, FF_EVENT_FLAG_ELEMENTS );
+			publishMenu();
 			//A remembered device that was missing may be back: ask again.
 			if( params[ PT_INPUT ] != 0.0f )
 			{

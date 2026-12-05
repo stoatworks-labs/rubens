@@ -183,6 +183,7 @@ uniform sampler2D Plume;
 uniform sampler2D InputTexture;
 uniform vec2 MaxUV;
 uniform int IsOver;
+uniform int Coarse;       //1: drawn below the clip's resolution (the governor)
 uniform float MixAmount;
 uniform float Gain;       //2^Exposure
 uniform float Distance;   //m from the plume to the backdrop
@@ -312,7 +313,9 @@ void main()
 	vec4 clip = vec4( 0.0, 0.0, 0.0, 1.0 );
 	if( IsOver != 0 )
 	{
-		clip = texelFetch( InputTexture, ip, 0 );
+		//The clip under this pixel: its own texel, or (the governor's coarse
+		//raster) the clip filtered at this pixel's centre.
+		clip = Coarse != 0 ? texture( InputTexture, ( vec2( ip ) + 0.5 ) / vec2( Viewport.zw ) * MaxUV ) : texelFetch( InputTexture, ip, 0 );
 		if( MixAmount <= 0.0 )
 		{
 			fragColour = clip;

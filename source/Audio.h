@@ -72,10 +72,20 @@ public:
 	/// backend (a scripted device) and lists ITS devices. Never set by the plugin.
 	static void SetBackendFactoryForTest( BackendFactory factory );
 
+	/// Takes microseconds: lists no devices and computes nothing heavy (Arena
+	/// 7.29 deletes the SDK's prototype mid-instantiateGL if a constructor is
+	/// slow, and its scan constructs instances it never renders). The menu
+	/// holds the process's device list if one was taken already, else only
+	/// its fixed entries until Prepare.
 	AudioInput();
 	~AudioInput();
 
-	/// Enumerate again (constructor and Rescan). Never per frame.
+	/// The one-time work, on the first InitGL: the fallback's band gains and,
+	/// once per process, the device list (later instances reuse it). A value
+	/// Select was given before the list existed is resolved here. True if the
+	/// menu's elements changed (the host must be told).
+	bool Prepare();
+	/// Enumerate again (Rescan). Never per frame.
 	void Refresh();
 	const std::vector< DeviceSlot >& Slots() const
 	{
@@ -106,7 +116,7 @@ public:
 	void Feed( const float* interleaved, int frames, int rate, int channels );
 	earshot::Engine& Engine()
 	{
-		return *engine;
+		return eng();
 	}
 	bool fallbackFromTap = false;///< negative: the fallback reads the (empty) tap
 	bool menuByIndex     = false;///< negative: element values are positions
@@ -120,10 +130,16 @@ public:
 	double FallbackLevelForTest( int b ) const;
 
 private:
+	/// Made on first use (Prepare, from InitGL): earshot's rings and tables
+	/// are 0.4 ms of a constructor's 1 ms otherwise.
 	std::unique_ptr< earshot::Engine > engine;
+	earshot::Engine& eng();
 	std::vector< DeviceSlot > slots;
 	std::map< float, std::string > seen;///< every device key met, and its name
 	float applied       = 0.0f;
+	float wanted        = 0.0f; ///< what the host asked for before the list existed
+	bool listed         = false;///< the menu holds a device list (Prepare or Refresh)
+	bool gainsReady     = false;///< the fallback's band gains computed
 	bool feeding        = false;
 	int appliedLaw      = -1;
 	unsigned int hostRate = 0;///< the host's rate (SetHostRate), 0 none: earshot's 48 kHz
@@ -143,6 +159,9 @@ private:
 	double carry        = 0.0;
 	std::vector< float > left, right;
 	double nextNoise();
+	void computeGains();
+	void fillSlots( const std::vector< earshot::DeviceInfo >& devices );
+	void apply( float value );
 };
 
 } // namespace rubens
